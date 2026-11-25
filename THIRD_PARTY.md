@@ -25,4 +25,5 @@ CAD-модели производителей, скачанные Максимо
 | `ideal-standard-i-life-bath.glb` | Ideal Standard i-Life, прямоугольная ванна 160 × 70 см, из предоставленного файла `.3ds` |
 | `duravit-luv-037960.glb` | Duravit Luv, накладная раковина 60 см, арт. 037960, из предоставленного файла `.3ds` |
 | `alterna-ray-s-towel-warmer.glb` | Alterna Ray S, полотенцесушитель из предоставленного файла `.3ds` |
+| `elko-rs16-double-socket-purewhite.glb` | ELKO RS16 Pure White, двойная розетка из предоставленного файла `.3ds` |
 | `asko-t5hp117ldlw.glb` | ASKO T5HP117LDLW, сушильная машина из предоставленного файла `.max`. Экспорт из Blender, сетка упрощена, материалы воссозданы вручную. |

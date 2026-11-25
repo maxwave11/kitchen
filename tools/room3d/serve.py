@@ -6,6 +6,8 @@ Usage (from the repo root):
 
   GET  /<room>.html   the viewer; rebuilt first when rooms/<room>.yaml, apartment.yaml, the template or the builder is newer
   GET  /api/ping      lets the viewer know that saving to the server works
+  GET  /api/visibility?room=<room>   loads the room viewer's saved visibility
+  POST /api/visibility              saves {room, visibility: {hidden, seen, solid}}
   POST /api/save      {"room": "kitchen-living", "changes": [{"room", "kind": "object|window|opening", "id", "set": {}, "del": []}]}
                       patches the numbers / colours of those objects in rooms/<room>.yaml (the main room, its windows
                       and openings) or apartment.yaml (the other rooms) IN PLACE: only the changed `key: value` lines are
@@ -24,6 +26,7 @@ import webbrowser
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 from urllib.request import urlopen
 
 import yaml
@@ -39,7 +42,7 @@ NUMBERS = {"position", "gap", "elevation", "rotation", "width", "depth", "height
            "lumens", "lumens_m", "kelvin", "beam",
            "illuminance", "altitude", "azimuth", "luminance", "overcast", "kelvin_overcast", "reflectance", "smooth_angle"}
 COLORS = {"facade", "carcass", "worktop", "color", "inner"}
-BOOLS = {"led", "shadow"}                                 # on / off switches: true | false
+BOOLS = {"led", "shadow", "doors_open"}                   # on / off switches: true | false
 CHOICES = {"finish": {"fabric", "wood", "plastic", "paint", "satin", "gloss", "metal", "chrome", "stone"}}   # a word from a list
 LINK = re.compile(r"^=[\w\s.+\-*/()]*$")        # "=lower.height + lower.top"
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -237,6 +240,31 @@ def write_atomic(path, text):
     tmp.replace(path)
 
 
+def visibility_path(room_id):
+    if not isinstance(room_id, str) or not re.fullmatch(r"[\w-]+", room_id):
+        raise BadRequest("invalid room id")
+    if not (ROOT / "rooms" / f"{room_id}.yaml").is_file():
+        raise BadRequest(f"no such room: {room_id}")
+    return ROOT / ".planner-visibility" / f"{room_id}.json"
+
+
+def read_visibility(path):
+    if not path.is_file():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def save_visibility(path, state):
+    keys = ("hidden", "seen", "solid")
+    if not isinstance(state, dict) or any(
+        not isinstance(state.get(key), list) or any(not isinstance(item, str) for item in state[key])
+        for key in keys
+    ):
+        raise BadRequest("invalid visibility state")
+    path.parent.mkdir(exist_ok=True)
+    write_atomic(path, json.dumps({key: state[key] for key in keys}, ensure_ascii=False) + "\n")
+
+
 # ---------- the viewer is rebuilt whenever its sources are newer ----------
 def stale(html, room_yaml):
     if not html.is_file():
@@ -272,9 +300,18 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        path = self.path.split("?")[0]
+        url = urlsplit(self.path)
+        path = url.path
         if path == "/api/ping":
             return self.reply(200, PING)
+        if path == "/api/visibility":
+            try:
+                state_path = visibility_path(parse_qs(url.query).get("room", [None])[0])
+                return self.reply(200, {"ok": True, "visibility": read_visibility(state_path)})
+            except BadRequest as e:
+                return self.reply(400, {"ok": False, "error": str(e)})
+            except (OSError, ValueError) as e:
+                return self.reply(500, {"ok": False, "error": str(e)})
         name = path.lstrip("/")
         room_yaml = ROOT / "rooms" / (Path(name).stem + ".yaml")
         if name.endswith(".html") and "/" not in name and room_yaml.is_file():
@@ -285,14 +322,21 @@ class Handler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self):
-        if self.path.split("?")[0] != "/api/save":
+        path = self.path.split("?")[0]
+        if path not in ("/api/save", "/api/visibility"):
             return self.reply(404, {"ok": False, "error": "not found"})
         try:
             size = int(self.headers.get("Content-Length") or 0)
-            if size > 1_000_000:
+            if not 0 <= size <= 1_000_000:
                 raise BadRequest("request too large")
             req = json.loads(self.rfile.read(size) or b"{}")
+            if not isinstance(req, dict):
+                raise BadRequest("bad request")
             room_id = req.get("room")
+            if path == "/api/visibility":
+                with LOCK:
+                    save_visibility(visibility_path(room_id), req.get("visibility"))
+                return self.reply(200, {"ok": True})
             if not isinstance(room_id, str) or not re.fullmatch(r"[\w-]+", room_id) or not isinstance(req.get("changes"), list):
                 raise BadRequest("bad request")
             with LOCK:

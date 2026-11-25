@@ -433,7 +433,7 @@ rooms:
         wall: B-C
         position: 73
         width: 83
-        depth: 57
+        depth: 52
         height: 270
         color: "#ece8e1"
         wall_tile: true
@@ -442,21 +442,69 @@ rooms:
         label: "Короб стояка"
         wall: B-C
         position: 115
-        gap: 57
+        gap: 52
         width: 41
-        depth: 58
+        depth: 62
         height: 270
         color: "#f3f0ea"
         cutaway: [B-C, C-D]
       - id: washer
         label: "Сушильная машина ASKO T5HP117LDLW"
         wall: B-C
-        position: 8
-        gap: 5
+        position: 7.5
+        gap: 10
         width: 60
         depth: 44
         height: 85
         model: assets/models/asko-t5hp117ldlw.glb
+      - id: bath-washer-shelf
+        label: "Полка над стиральной машиной"
+        wall: B-C
+        position: 0.5
+        gap: 0.5
+        width: "=bath-vent-box.position - 1"
+        depth: 50
+        height: 1.8
+        elevation: 86.5
+        color: "#ffffff"
+        variant: "white-chipboard"
+        variants:
+          white-chipboard:
+            label: "Белая ЛДСП"
+          oak-chipboard:
+            label: "ЛДСП под дуб"
+            carcass: "#af8058"
+            surface_material: bathroom-oak
+      - id: bath-washer-shelf-upper
+        label: "Верхняя полка над стиральной машиной"
+        wall: B-C
+        position: 0.5
+        gap: 0.5
+        width: "=bath-vent-box.position - 1"
+        depth: 30
+        height: 1.8
+        elevation: 106.5
+        color: "#ffffff"
+        variant: "white-chipboard"
+        variants:
+          white-chipboard:
+            label: "Белая ЛДСП"
+          oak-chipboard:
+            label: "ЛДСП под дуб"
+            carcass: "#af8058"
+            surface_material: bathroom-oak
+      - id: bath-washer-outlet
+        label: "Двойная розетка ELKO RS16"
+        wall: A-B
+        position: 224.5
+        gap: 0
+        elevation: 94.5
+        width: 10.3
+        depth: 2.2
+        height: 8.5
+        follow_wall_cutaway: true
+        model: assets/models/elko-rs16-double-socket-purewhite.glb
+        smooth_angle: 63
       - id: towel-rail
         label: "Полотенцесушитель Alterna Ray S"
         wall: A-B
@@ -473,13 +521,16 @@ rooms:
         label: "Шкаф над стиралкой"
         wall: B-C
         position: 11.5
-        elevation: 121
+        elevation: 130
         width: 60
         depth: 30
         height: 100
         color: "#f4f2ee"
         facade: "#f4f2ee"
         doors: 2
+        doors_open: false
+        shelves: 2
+        plinth: 6
         fluted_facade: true
         open_niche: 17
         variant: bathroom-oak-white
@@ -561,6 +612,7 @@ notes: |
   2026-11-14: added a ceiling light to preview the bathroom in the evening. Fixture placement and output are estimates.
   2026-11-14: bathroom interior measured at 287 x 156 cm. Kept the door and the wall shared with bedroom 10.05 as layout anchors.
   2026-11-14: bathroom walls set to 15 cm, keeping the bedroom-side wall face and door opening in place.
+  2026-11-25: added an ELKO RS16 double socket from Maxim's 3DS file to the wall left of the washer, above the shelf.
   2026-11-14: replaced the bath box with the supplied Ideal Standard i-Life 160x70 .3ds model, fitted to the existing 170 x 70 x 58 cm envelope.
   2026-11-14: placed the supplied Duravit Luv 037960 bowl on a 3 cm countertop above a 46 cm vanity, aligned with the mirror.
   2026-11-19: replaced the towel rail box with the supplied Alterna Ray S model, keeping its centre on wall A-B and matching the Hansgrohe chrome.

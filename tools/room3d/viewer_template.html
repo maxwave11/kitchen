@@ -96,7 +96,7 @@
   .kcol label { flex-direction:column; gap:3px; }
   .lock::part(base) { padding:2px 4px; }
   #ehint { white-space:pre-line; margin-top:10px; }
-  #fields sl-switch { margin:6px 0; }
+  #fields sl-switch, #fields sl-checkbox { margin:6px 0; }
 
   .lbl { font-size:11px; padding:1px 5px; border-radius:4px; background:rgba(255,255,255,.85); color:#222; white-space:nowrap; pointer-events:none; }
   .lbl.dim { background:rgba(61,110,140,.9); color:#fff; }
@@ -330,25 +330,30 @@ const persp = new THREE.PerspectiveCamera(FOV0, 1, 0.05, 200);   // near is adju
 // to the scene (e.g. after zooming in with the perspective camera and switching): the near plane is put behind the camera instead
 const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -100, 100);
 
-// ---------- viewer settings (camera, toggles, selection, hidden objects) restored from localStorage ----------
+// ---------- viewer settings and shared visibility ----------
 const UKEY = 'planner:ui:' + R.name;
 let ui = {};
 try { ui = JSON.parse(localStorage.getItem(UKEY) || '{}') || {}; } catch { /* start with defaults */ }
+const visibilityUrl = 'api/visibility';
+const visibilityReply = await fetch(visibilityUrl + '?room=' + encodeURIComponent(MAIN.id), { cache: 'no-store' })
+  .then(r => r.ok ? r.json() : null).catch(() => null);
+const storedVisibility = visibilityReply?.visibility;
+const visibility = storedVisibility ?? ui;
 persp.fov = clamp(+(ui.fov ?? FOV0) || FOV0, 15, 110);                                  // the saved scene setting
 let isOrtho = !!ui.isOrtho, camera = isOrtho ? ortho : persp;
 let view = ui.view === 'top' || ui.view === '' || R.walls.some(w => 'wall:' + w.id === ui.view) ? ui.view : 'iso';
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 let sel = ui.sel ?? null;                          // selected item id (opening or object)
-const hid = new Set(ui.hidden || []);              // hidden object ids
-// apartment rooms start hidden (only this room is being designed): a room this browser has not seen yet is hidden,
+const hid = new Set(visibility.hidden || []);      // hidden object ids
+// Apartment rooms start hidden: a room not yet present in the saved visibility is hidden,
 // a new item follows its room (added to apartment.yaml later, it shows up wherever its room is shown)
-const seenApt = new Set(ui.seen || []);
+const seenApt = new Set(visibility.seen || []);
 const collapsed = new Set(ui.collapsed || []);     // collapsed tree nodes: a room's id, or "<room id>/<folder>"
 if (!ui.sceneLighting) {
   collapsed.add(sceneLightKey);
   // Older versions hid all the scene lights with the kitchen. Keep individual light settings in other cases.
-  if (hid.has(shellId(MAIN)) && MAIN.objects.filter(o => !isGroup(o)).every(o => hid.has(o.id))) {
+  if (!storedVisibility && hid.has(shellId(MAIN)) && MAIN.objects.filter(o => !isGroup(o)).every(o => hid.has(o.id))) {
     sceneLights.forEach(o => hid.delete(o.id));
   }
 }
@@ -408,20 +413,52 @@ R.apartment.forEach(r => { r.wallGroups = aptWallGroups(r); });
 const WALLS = [...R.walls.map(w => ({ id: 'w:' + w.id, label: 'Стена ' + w.id, w, wallOf: MAIN, color: '#f3f0ea' })), ...R.apartment.flatMap(r => r.wallGroups)];
 const wallRow = id => WALLS.find(x => x.id === id);
 const hasCutaway = o => o.cutaway?.length > 0;
-const solid = new Set(ui.solid || (ui.cutaway === false ? [...WALLS, ...OBJECTS.filter(hasCutaway)].map(x => x.id) : []));
+const solid = new Set(visibility.solid || (ui.cutaway === false ? [...WALLS, ...OBJECTS.filter(hasCutaway)].map(x => x.id) : []));
 let cutDeg = clamp(+(ui.cut ?? 63), 0, 90);        // scene setting: cutaway angle, see updateWalls
 let saveTimer;
+const visibilityState = () => ({ hidden: [...hid], seen: aptIds, solid: [...solid] });
+function writeUi() {
+  try {
+    localStorage.setItem(UKEY, JSON.stringify({
+      view, isOrtho, sel, cut: cutDeg, fov: persp.fov, ao, light: lightMode, speed, zones: zoneGroup.visible, labels: !document.body.classList.contains('hide-labels'),
+      ...visibilityState(), collapsed: [...collapsed], sceneLighting: true,
+      cam: { p: camera.position.toArray(), t: controls.target.toArray(), z: camera.zoom },
+    }));
+  } catch { /* not persisted */ }
+}
 function saveUi() {                                // debounced: camera 'change' fires on every frame
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try {
-      localStorage.setItem(UKEY, JSON.stringify({
-        view, isOrtho, sel, solid: [...solid], cut: cutDeg, fov: persp.fov, ao, light: lightMode, speed, zones: zoneGroup.visible, labels: !document.body.classList.contains('hide-labels'),
-        hidden: [...hid], collapsed: [...collapsed], seen: aptIds, sceneLighting: true,
-        cam: { p: camera.position.toArray(), t: controls.target.toArray(), z: camera.zoom },
-      }));
-    } catch { /* not persisted */ }
-  }, 300);
+  saveTimer = setTimeout(writeUi, 300);
+}
+let visibilityPending = false, visibilitySaving = false, visibilityTimer;
+async function pushVisibility() {
+  if (visibilitySaving || !visibilityPending) return;
+  clearTimeout(visibilityTimer);
+  visibilitySaving = true;
+  visibilityPending = false;
+  try {
+    const response = await fetch(visibilityUrl, {
+      method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ room: MAIN.id, visibility: visibilityState() }),
+    });
+    if (!response.ok) throw Error(response.status);
+  } catch (e) {
+    console.warn('Не удалось сохранить видимость. Повторю.', e);
+    visibilityPending = true;
+    visibilityTimer = setTimeout(pushVisibility, 4000);
+    return;
+  } finally {
+    visibilitySaving = false;
+  }
+  // A later click may have arrived while the previous save was in flight.
+  pushVisibility();
+}
+function saveVisibility() {
+  writeUi();
+  if (visibilityReply?.ok) {
+    visibilityPending = true;
+    pushVisibility();
+  }
 }
 
 // ---------- items: openings (windows/doors) and free boxes share one edit mechanism ----------
@@ -439,6 +476,7 @@ const SHADOW_TYPES = ['sun', 'light', 'bulb'];
 const castsShadow = it => SHADOW_TYPES.includes(it.type) || isGroup(it) && OBJECTS.some(o => o.parent === it.id && SHADOW_TYPES.includes(o.type));
 const all = () => [...R.holes, ...OBJECTS];
 const byId = id => all().find(i => i.id === id);
+const swingCabinet = o => typeof o.doors_open === 'boolean' && !o.kitchen && !['drawers', 'stacked'].includes(o.facade_layout);
 function followsWallCutaway(o) {
   for (let it = o; it; it = it.parent && byId(it.parent)) {
     if (it.follow_wall_cutaway) return true;
@@ -446,7 +484,7 @@ function followsWallCutaway(o) {
   return false;
 }
 const underSel = o => { for (let x = o; x; x = x.parent && byId(x.parent)) if (x.id === sel) return true; return false; };   // the selected item or a container above it
-const keysOf = it => it.kind ? KEYS.hole : [...KEYS.object, ...PAL.map(([c]) => c), ...(hasColor(it) ? ['color'] : []), ...(it.type === 'shelf' ? ['inner', 'led'] : []), ...(castsShadow(it) ? ['shadow'] : []), ...(hasFinish(it) ? ['finish'] : []), ...(it.model ? ['smooth_angle'] : []), ...(it.variants ? ['variant'] : []), ...Object.keys(it.params || {})];
+const keysOf = it => it.kind ? KEYS.hole : [...KEYS.object, ...PAL.map(([c]) => c), ...(hasColor(it) ? ['color'] : []), ...(it.type === 'shelf' ? ['inner', 'led'] : []), ...(castsShadow(it) ? ['shadow'] : []), ...(hasFinish(it) ? ['finish'] : []), ...(it.model ? ['smooth_angle'] : []), ...(it.variants ? ['variant'] : []), ...(swingCabinet(it) ? ['doors_open'] : []), ...Object.keys(it.params || {})];
 // what an object is made of, for the photoreal render (render_mode.js): any object with a body - not openings, containers, light sources
 function hasFinish(it) { return !it.kind && !isGroup(it) && it.type !== 'mirror' && !LIGHT_TYPES.includes(it.type); }
 const FINISHES = [['auto', 'как во вьюере / по типу'], ['fabric', 'ткань'], ['wood', 'дерево'], ['plastic', 'пластик'], ['paint', 'матовая краска'],
@@ -598,14 +636,17 @@ function record(key = '') {                         // call BEFORE changing the 
 }
 function step(from, to) {
   if (!from.length) return;
-  to.push(snap());
+  const previous = snap();
+  to.push(previous);
   const { v, h, s } = JSON.parse(from.pop());
+  const { h: oldHidden, s: oldSolid } = JSON.parse(previous);
   all().forEach(i => { i.def = v[i.id]; });
   resolveAll();
   hid.clear(); h.forEach(id => hid.add(id));
   if (s) { solid.clear(); s.forEach(id => solid.add(id)); }
   lastEdit = { key: '', t: 0 }; syncHist();
   saveEdits(); build(); renderTree(); renderEditor(); refresh(); saveUi();
+  if (JSON.stringify(h) !== JSON.stringify(oldHidden) || JSON.stringify(s) !== JSON.stringify(oldSolid)) saveVisibility();
 }
 
 // patch = { field: value }: a field set by hand replaces its link / inheritance by the number; the edited fields are limited
@@ -1042,12 +1083,42 @@ function build() {
     const stacked = ['drawers', 'stacked'].includes(o.facade_layout);
     const doorCount = Math.round(o.doors);
     const lowerPull = !stacked && doorCount === 2 ? (style.lower_pull ?? 0) : 0;
-    const insetFront = nicheHeight || lowerPull;
+    const swings = swingCabinet(o);
+    const insetFront = nicheHeight || lowerPull || swings;
     const doorThickness = insetFront ? Math.min(1.8, o.depth / 2) : 1.8;
     const front = w.nx * w.dy - w.ny * w.dx > 0 ? -1 : 1;
     const sideMaterial = R.cabinet_materials?.[style.side_material];
     let body;
-    if (nicheHeight) {
+    if (swings) {
+      const { width, depth, height, elevation } = o;
+      const cabinetDepth = depth - (doorCount >= 1 ? doorThickness : 0);
+      const lowerHeight = clamp(o.plinth ?? 0, 0, height / 2);
+      const panel = (x0, x1, t0, t1, bottom, top) => {
+        const meshes = pieces({ x0, x1, t0, t1, z0: elevation + bottom, z1: elevation + top }, bodyColor, .6);
+        if (sideMaterial) meshes.forEach(mesh => applyCabinetWood(mesh, sideMaterial, [0, 1, 2, 3, 4, 5]));
+      };
+      panel(0, width, 0, board, 0, height);                              // back
+      panel(0, board, board, cabinetDepth, 0, height);
+      panel(width - board, width, board, cabinetDepth, 0, height);
+      if (nicheHeight && cabinetDepth < depth) {
+        panel(0, board, cabinetDepth, depth, 0, nicheHeight);
+        panel(width - board, width, cabinetDepth, depth, 0, nicheHeight);
+      }
+      const shelf = (bottom, frontEdge = cabinetDepth) => panel(board, width - board, board, frontEdge, bottom, bottom + board);
+      if (lowerHeight > 0) {
+        const thresholdDepth = cabinetDepth - Math.min(.4, cabinetDepth / 8);
+        panel(board, width - board, thresholdDepth - board, thresholdDepth, 0, lowerHeight);
+      }
+      const lowerShelf = nicheHeight > lowerHeight + board ? nicheHeight : lowerHeight;
+      shelf(lowerHeight, lowerShelf > lowerHeight ? depth : cabinetDepth);
+      if (lowerShelf > lowerHeight) shelf(lowerShelf);
+      const top = height - board;
+      shelf(top);
+      const insideHeight = top - lowerShelf - board;
+      const count = Math.min(Math.max(0, Math.round(o.shelves ?? 0)), Math.floor(insideHeight / (board + 2)));
+      const clearance = (insideHeight - count * board) / (count + 1);
+      for (let i = 1; i <= count; i++) shelf(lowerShelf + i * (board + clearance));
+    } else if (nicheHeight) {
       const { width, depth, height, elevation } = o;
       const upperDepth = depth - (o.doors >= 1 ? doorThickness : 0);
       const panel = (x0, x1, t0, t1, bottom, top) =>
@@ -1067,7 +1138,10 @@ function build() {
     if (o.palette_role === 'worktop' && o.finish === 'wood' && body?.material) {
       body.material.map = worktopGrain();
     }
-    if (sideMaterial && body?.geometry?.type === 'BoxGeometry') {
+    const surfaceMaterial = R.cabinet_materials?.[style.surface_material];
+    if (surfaceMaterial && body?.geometry?.type === 'BoxGeometry') {
+      applyCabinetWood(body, surfaceMaterial, [0, 1, 2, 3, 4, 5]);
+    } else if (sideMaterial && body?.geometry?.type === 'BoxGeometry') {
       applyCabinetWood(body, sideMaterial, lowerPull ? [0, 1, 3, front > 0 ? 4 : 5] : [0, 1]);
     } else if (style.carcass_finish === 'wood' && body?.material) {
       body.material.map = verticalWoodGrain();
@@ -1116,11 +1190,20 @@ function build() {
                                 : new THREE.BoxGeometry(width * S, height * S, doorThickness * S);
         const m = new THREE.Mesh(g, mat);
         const offset = border + segment / 2 + i * (segment + gap);
-        const u = o.position + (stacked ? o.width / 2 : offset);
-        const t = o.gap + o.depth + (insetFront ? -doorThickness / 2 : .9);
+        let u = o.position + (stacked ? o.width / 2 : offset);
+        let t = o.gap + o.depth + (insetFront ? -doorThickness / 2 : .9);
         const z = o.elevation + nicheHeight + (stacked ? offset : frontHeight / 2);
+        let angle = Math.atan2(w.dy, w.dx);
+        if (swings && o.doors_open) {
+          // Pivot on the outer front edge, with the leaf extending into the room.
+          const side = i % 2 === 0 ? 1 : -1;
+          u -= side * width / 2;
+          t += doorThickness / 2;
+          g.translate(side * width * S / 2, 0, -front * doorThickness * S / 2);
+          angle -= front * side * Math.PI / 2;
+        }
         m.position.copy(P(w.a[0] + w.dx * u - w.nx * t, w.a[1] + w.dy * u - w.ny * t, z));
-        m.rotation.y = Math.atan2(w.dy, w.dx); m.castShadow = m.receiveShadow = true; m.userData.id = o.id;
+        m.rotation.y = angle; m.castShadow = m.receiveShadow = true; m.userData.id = o.id;
         if (line) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g), line));
         root.add(m); pickables.push(m);
       }
@@ -2254,8 +2337,8 @@ const setCut = (b, cut) => {
   b.name = cut ? 'scissors' : 'bricks';
   b.title = cut ? 'Срез: скрывается, когда камера снаружи. Нажмите — видна всегда' : 'Видна всегда, с обеих сторон. Нажмите — срез';
 };
-function setSolid(ids, on) { record(); ids.forEach(id => on ? solid.add(id) : solid.delete(id)); renderTree(); renderEditor(); saveUi(); }
-function setHidden(ids, hide) { record(); ids.forEach(id => hide ? hid.add(id) : hid.delete(id)); build(); renderTree(); syncGizmo(); saveUi(); }
+function setSolid(ids, on) { record(); ids.forEach(id => on ? solid.add(id) : solid.delete(id)); saveVisibility(); renderTree(); renderEditor(); }
+function setHidden(ids, hide) { record(); ids.forEach(id => hide ? hid.add(id) : hid.delete(id)); saveVisibility(); build(); renderTree(); syncGizmo(); }
 // selecting only draws the outline (applySelection) and marks the row: no rebuild of the scene
 function select(id) {
   if (id !== sel) gizmoMode = 0;                    // the gizmo belongs to one selected item
@@ -2449,7 +2532,7 @@ function renderEditor() {
   if (it.variants) {
     const select = el('sl-select');
     select.size = 'small';
-    select.setAttribute('label', 'Вариант мебели');
+    select.setAttribute('label', it.doors ? 'Вариант мебели' : 'Материал');
     select.hoist = true;
     for (const [id, style] of Object.entries(it.variants)) {
       const option = el('sl-option', '', style.label || id);
@@ -2466,6 +2549,17 @@ function renderEditor() {
       refresh();
     });
     btn('fields').append(select);
+  }
+  if (swingCabinet(it)) {
+    const checkbox = el('sl-checkbox', '', 'Открыть дверцы');
+    checkbox.size = 'small';
+    checkbox.checked = it.doors_open;
+    checkbox.addEventListener('sl-change', () => {
+      record();
+      it.def.doors_open = it.doors_open = checkbox.checked;
+      saveEdits(); build(); refresh();
+    });
+    btn('fields').append(checkbox);
   }
   if (models[it.model]) {
     const normals = el('sl-button', '', 'Сглаживание нормалей…');
@@ -2679,9 +2773,10 @@ renderer.domElement.addEventListener('pointerup', e => {
     return true;
   }), false)[0]?.object.userData.id ?? null;
   const again = id !== null && id === sel;                     // another click on the selected item
+  if (again && gizmoMode === 2) return select(null);
   select(id);
   if (id !== null && byId(id)) {                               // (not a wall: it has no gizmo)
-    gizmoMode = again ? (gizmoMode + 1) % 3 : 1;
+    gizmoMode = again && gizmoMode === 1 ? 2 : 1;
     if (byId(id).kind && gizmoMode === 2) gizmoMode = 0;       // an opening: move, then off
     syncGizmo();
   }
@@ -2808,6 +2903,9 @@ zoneGroup.visible = !!ui.zones; setOn(btn('bzones'), zoneGroup.visible);
 // the user moved the camera by hand: it is no longer in any of the preset views
 controls.addEventListener('change', () => { if (!quiet && view) { view = ''; markView(); } saveUi(); });
 renderTree(); renderEditor(); refresh();
+if (visibilityReply?.ok && !storedVisibility && (Array.isArray(ui.hidden) || Array.isArray(ui.solid) || ui.cutaway === false)) {
+  saveVisibility();                                 // migrate visibility from this browser on the first server-backed launch
+}
 customElements.whenDefined('sl-tree-item').then(() => requestAnimationFrame(revealSel));   // after the tree rows are upgraded
 function tick() {
   fly(); controls.update(); updateWalls();

@@ -193,7 +193,7 @@ def cabinet_variants(o, where):
                 field == "label" and isinstance(value, str) and bool(value.strip())
                 or field in ("facade", "carcass") and isinstance(value, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", value)
                 or field == "carcass_finish" and value in ("wood", "paint")
-                or field == "side_material" and isinstance(value, str) and bool(value)
+                or field in ("side_material", "surface_material") and isinstance(value, str) and bool(value)
                 or field == "fluted_facade" and isinstance(value, bool)
                 or field == "facade_border" and type(value) in (float, int) and 0 <= value <= 3
                 or field == "facade_gap" and type(value) in (float, int) and 0 <= value <= 5
@@ -280,14 +280,17 @@ def make_object(o, wall_ids, embed_model, where):
         out["valve"] = "start" if o.get("valve") == "start" else "end"
     if o.get("doors") is not None:
         out.update({"doors": raw(o.get("doors"), 0), "facade": str(o.get("facade") or "#f2f0eb")})
+        if isinstance(o.get("doors_open"), bool):
+            out.update({"doors_open": o["doors_open"], "shelves": raw(o.get("shelves"), 0),
+                        "plinth": raw(o.get("plinth"), 0)})
         if o.get("facade_layout") in ("drawers", "stacked"):
             out["facade_layout"] = o["facade_layout"]
         if o.get("fluted_facade") is True:
             out["fluted_facade"] = True
         if type(o.get("open_niche")) in (int, float) and o["open_niche"] > 0:
             out["open_niche"] = o["open_niche"]
-        if "variants" in o:
-            out.update(cabinet_variants(o, where))
+    if "variants" in o:
+        out.update(cabinet_variants(o, where))
     return out
 
 
@@ -476,8 +479,9 @@ def main():
                                room_id, bool(args.apartment), embed_model, embed_texture, cabinet_materials)
     for o in [*objects, *(obj for r in apartment for obj in r["objects"])]:
         for style in o.get("variants", {}).values():
-            if "side_material" in style and style["side_material"] not in cabinet_materials:
-                sys.exit(f"objects[{o['id']}]: unknown cabinet material {style['side_material']!r}")
+            for field in ("side_material", "surface_material"):
+                if field in style and style[field] not in cabinet_materials:
+                    sys.exit(f"objects[{o['id']}]: unknown cabinet material {style[field]!r}")
 
     data = {
         "objects": objects, "models": models, "textures": textures,
