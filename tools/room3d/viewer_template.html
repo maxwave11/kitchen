@@ -39,6 +39,9 @@
   /* left panel: scene settings */
   .sec { display:grid; grid-template-columns:76px 1fr; gap:6px; align-items:center; margin-top:10px; }
   .sec > sl-tooltip { display:contents; }
+  #fps-limit { grid-column:1 / -1; }
+  #fps-limit::part(form-control) { display:grid; grid-template-columns:76px 1fr; gap:6px; align-items:center; }
+  #fps-limit::part(form-control-label) { margin:0; font-size:11px; color:var(--muted); }
   .lab { font-size:11px; color:var(--muted); }
   .sec sl-button-group { display:flex; } .sec sl-button-group sl-button { flex:1; }
   .sec sl-button-group::part(base) { width:100%; }
@@ -151,6 +154,12 @@
     <div class="sec"><span class="lab">Стена изнутри</span><div class="chips" id="wallviews"></div></div>
     <div class="sec"><span class="lab">Камера</span>
       <sl-button-group label="Камера"><sl-button size="small" id="bpersp">Перспектива</sl-button><sl-button size="small" id="bortho">Ортогональная</sl-button></sl-button-group></div>
+    <div class="sec">
+      <sl-select id="fps-limit" label="Лимит FPS" size="small" value="60" hoist>
+        <sl-option value="60">60 FPS</sl-option>
+        <sl-option value="90">90 FPS</sl-option>
+        <sl-option value="off">Без ограничения</sl-option>
+      </sl-select></div>
     <div class="sec"><span class="lab">Показать</span>
       <div class="switches">
         <sl-switch size="small" id="blabels">Подписи</sl-switch>
@@ -414,6 +423,7 @@ const WALLS = [...R.walls.map(w => ({ id: 'w:' + w.id, label: 'Стена ' + w.
 const wallRow = id => WALLS.find(x => x.id === id);
 const hasCutaway = o => o.cutaway?.length > 0;
 const solid = new Set(visibility.solid || (ui.cutaway === false ? [...WALLS, ...OBJECTS.filter(hasCutaway)].map(x => x.id) : []));
+let fpsLimit = ui.fpsLimit === '90' || ui.fpsLimit === 'off' ? ui.fpsLimit : '60';
 let cutDeg = clamp(+(ui.cut ?? 63), 0, 90);        // scene setting: cutaway angle, see updateWalls
 let saveTimer;
 const visibilityState = () => ({ hidden: [...hid], seen: aptIds, solid: [...solid] });
@@ -421,7 +431,7 @@ function writeUi() {
   try {
     localStorage.setItem(UKEY, JSON.stringify({
       view, isOrtho, sel, cut: cutDeg, fov: persp.fov, ao, light: lightMode, speed, zones: zoneGroup.visible, labels: !document.body.classList.contains('hide-labels'),
-      ...visibilityState(), collapsed: [...collapsed], sceneLighting: true,
+      fpsLimit, ...visibilityState(), collapsed: [...collapsed], sceneLighting: true,
       cam: { p: camera.position.toArray(), t: controls.target.toArray(), z: camera.zoom },
     }));
   } catch { /* not persisted */ }
@@ -2907,7 +2917,20 @@ if (visibilityReply?.ok && !storedVisibility && (Array.isArray(ui.hidden) || Arr
   saveVisibility();                                 // migrate visibility from this browser on the first server-backed launch
 }
 customElements.whenDefined('sl-tree-item').then(() => requestAnimationFrame(revealSel));   // after the tree rows are upgraded
-function tick() {
+let nextFrameAt;
+const fpsSelect = btn('fps-limit');
+fpsSelect.setAttribute('value', fpsLimit);
+fpsSelect.addEventListener('sl-change', () => {
+  fpsLimit = fpsSelect.value;
+  nextFrameAt = undefined;
+  writeUi();
+});
+function tick(time = performance.now()) {
+  if (fpsLimit !== 'off') {
+    if (nextFrameAt !== undefined && time + .5 < nextFrameAt) return;
+    // Keep the frame cadence across refresh rates and drop missed frames after a stall.
+    nextFrameAt = Math.max((nextFrameAt ?? time) + 1000 / Number(fpsLimit), time + 1);
+  }
   fly(); controls.update(); updateWalls();
   if (shadowDirty) updateShadows();
   // near plane follows the zoom: 1 mm in close-ups, 5 cm from afar (keeps depth precision, no flicker)

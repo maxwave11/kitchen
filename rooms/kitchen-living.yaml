@@ -252,47 +252,53 @@ objects:
     label: "Варочная панель"
     parent: kitchen
     wall: C-D
-    position: 102.5
+    position: 111.5
     gap: 4.1
     elevation: "=lower.height + lower.top"      # lies on the worktop
-    width: 60
+    width: 45
     depth: 52
     height: 1
     color: "#1d1d1d"
     gloss: true                                 # glass ceramic: the same finish as the TV screen
-  # Built-in telescopic hood (Maxim, 2026-11-08) in the bottom of n-upper, centred over the hob, front flush with the facade.
-  # Generic 60 cm size (59.8 x 28 x 18); the pull-out visor is not modelled. Model not chosen yet - take the real sizes from it.
-  # Bottom at 160 = 66 cm over the hob (electric hobs: usually >= 65 cm, check the hood's manual).
+  # Built-in telescopic hood inside n-upper, centred over the hob. The pull-out visor is not modelled.
   - id: hood
     label: "Вытяжка встраиваемая"
     parent: kitchen
     wall: C-D
     position: "=hob.position + (hob.width - width) / 2"
     gap: "=n-upper.gap + n-upper.depth - depth"
-    elevation: "=n-upper.elevation"
-    width: 59.8
+    elevation: 156.5
+    width: 45
     depth: 28
     height: 18
     color: "#1d1d1d"
     gloss: true                                 # black glass, as the hob and the oven
-    cutout: {in: n-upper, width: 60, depth: 28, height: 18}
+  - id: microwave
+    label: "Микроволновка Electrolux ME3BP"
+    parent: upper
+    wall: C-D
+    position: 177
+    gap: -2.5
+    elevation: 125
+    width: 59.5
+    depth: 44.1
+    height: 38.9
+    model: assets/models/electrolux-me3bp.glb
   # Oven Hafele 495.10.044 (SENSE SERIES combi, from Maxim's sources/*.3ds; the manufacturer file is an exploded CAD view: parts
-  # re-assembled by tds_to_glb.py --move, racks left out). 59.4 x 55.8 x 45 (incl. 1.4 cm handle), under the hob in the base run
-  # n-base: niche cut in the cabinet (cutout with height), front flush with the facade, top 1 cm under the worktop.
+  # re-assembled by tds_to_glb.py --move, racks left out). Under the hob, with a solid cabinet behind it.
   - id: oven
     label: "Духовка Hafele 495.10.044"
     parent: kitchen
     wall: C-D
-    position: 105.5
-    gap: 4.5
-    elevation: 26
-    width: 59.4
+    position: 115
+    gap: 11
+    elevation: 30
+    width: 46
     depth: 55.8
     height: 45
     model: assets/models/hafele-495-10-044-combi-oven.glb
     gloss: true                                 # black glass front: the same finish as the TV screen
     mirror: {width: 56.4, height: 33.5, bottom: 1.5, back: 1.4}   # the door glass reflects the room like the TV screen
-    cutout: {in: n-base, width: 60, depth: 56, height: 46}
   # Bar table instead of the peninsula cabinet (Maxim, 2026-11-08): no carcass, four legs, movable.
   # Saved from the 3D viewer 2026-11-08: 70 x 150, top at 78 (no longer flush with the worktop), 62 cm from the C-D wall
   # (worktop front 60 + 2 cm overhang), 170 cm from corner C.
@@ -304,16 +310,16 @@ objects:
     parent: bar-set
     type: table
     wall: C-D
-    position: 170
-    gap: 56
-    width: 70
-    depth: 150
+    position: 179.5
+    gap: 59
+    width: 60
+    depth: 140
     height: 90
     top: 4
-    leg: 5
+    leg: 3
     color: "#1e1e1e"
     kitchen: true
-    rotation: 0
+    rotation: 180
     elevation: 0
   # Rio chairs (Configura OBJ from Maxim's sources/Rio.obj, 2026-11-08) instead of the COR Jalis counter stools: same places
   # (centres kept), living-room side, facing the table (east). 50.4 x 50.8 x 80, seat ~43 cm. The colours are guessed from the
@@ -666,4 +672,9 @@ notes: |
   2026-11-08: LED strips under the wall cabinets (group cabinet-lights, 500 lm/m, 3000 K), linked to e-upper / n-upper / hood.
   2026-11-08: end shelving unit 'end-shelf' (type: shelf, 62 x 30 x 260, 5 shelves, white + oak, LED) at the living-room end of the
     C-D run, facing west (from Maxim's reference photo). Free object; overlaps the (hidden) slat partition by ~5 cm.
+  2026-11-25: removed the oven cutout from n-base. The cabinet is solid and the oven keeps its placement.
+  2026-11-28: removed the hood cutout from n-upper. The cabinet is solid with the hood inside it.
+  2026-11-28: Electrolux ME3BP from the downloaded .3ds in sources, on C-D beside the hob, without a cutout.
+    The 44.1 cm model (including handle) projects past the 35 cm cabinet. Textures in sources/electrolux-me3bp-textures:
+    ma1 control panel and ma5 door panel use --flip-u; ma2 front panel uses the original UV orientation.
   TODO: exact window/door positions and sizes, utilities (water/drain riser for the sink). The plan shows only one doorway (door-1).

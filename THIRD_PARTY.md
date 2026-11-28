@@ -22,6 +22,7 @@ CAD-модели производителей, скачанные Максимо
 |---|---|
 | `hansgrohe-c51-f450-01.glb` | Hansgrohe C51-F450-01 sink combi 450 select, арт. 43212000 |
 | `aeg-fridge-freezer-bottom-silver.glb` | AEG, холодильник с нижней морозилкой, серебристый |
+| `electrolux-me3bp.glb` | Electrolux Experience 34L ME3BP, встраиваемая микроволновка из предоставленного файла `.3ds` |
 | `ideal-standard-i-life-bath.glb` | Ideal Standard i-Life, прямоугольная ванна 160 × 70 см, из предоставленного файла `.3ds` |
 | `duravit-luv-037960.glb` | Duravit Luv, накладная раковина 60 см, арт. 037960, из предоставленного файла `.3ds` |
 | `alterna-ray-s-towel-warmer.glb` | Alterna Ray S, полотенцесушитель из предоставленного файла `.3ds` |

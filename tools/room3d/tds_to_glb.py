@@ -8,7 +8,7 @@ Usage (from the repo root):
 
 What it does:
   - reads every mesh object (vertices, faces, material groups, smoothing groups) and every material
-    (diffuse colour, transparency); textures are ignored (manufacturer CAD files rarely have them);
+    (diffuse colour, transparency); --texture NAME=FILE embeds a JPEG using the source UVs;
   - computes vertex normals from the 3DS smoothing groups (hard edges stay hard);
   - converts axes: 3DS is Z-up, glTF is Y-up: (x, y, z) -> (x, z, -y). So the model's -Y side
     (the front in 3DS) becomes +Z, which is the glTF "front" the viewer turns towards the room;
@@ -87,6 +87,9 @@ def parse_3ds(data):
                 name, p = cstr(body)
                 n = struct.unpack_from("<H", data, p)[0]
                 ctx["groups"].append((name, struct.unpack_from(f"<{n}H", data, p + 2)))
+            elif cid == 0x4140:
+                n = struct.unpack_from("<H", data, body)[0]
+                ctx["uv"] = list(struct.iter_unpack("<2f", data[body + 2:body + 2 + 8 * n]))
             elif cid == 0x4150:
                 ctx["smooth"] = list(struct.unpack_from(f"<{len(ctx['faces'])}I", data, body))
             o = nxt
@@ -102,8 +105,8 @@ def norm(a):
     return (a[0] / l, a[1] / l, a[2] / l)
 
 
-def build_primitives(objects, scale):
-    """-> {material: (positions, normals, indices)} in glTF axes."""
+def build_primitives(objects, scale, textured, flip_u):
+    """-> {material: (positions, normals, indices, texcoords)} in glTF axes."""
     prims = {}
     for ob in objects:
         V = [(x * scale, z * scale, -y * scale) for x, y, z in ob["verts"]]   # Z-up -> Y-up
@@ -119,7 +122,10 @@ def build_primitives(objects, scale):
                 mat_of[fi] = name
         for fi, f in enumerate(F):
             mat = mat_of.get(fi, "default")
-            pos, nrm, ind, seen = prims.setdefault(mat, ([], [], [], {}))
+            pos, nrm, ind, texcoords, seen = prims.setdefault(mat, ([], [], [], [], {}))
+            uv = ob.get("uv") if mat in textured else None
+            if mat in textured and (uv is None or len(uv) != len(V)):
+                raise ValueError(f"{ob['name']}: missing vertex UVs for textured material {mat}")
             for v in f:
                 if S[fi]:
                     acc = [0.0, 0.0, 0.0]
@@ -133,21 +139,28 @@ def build_primitives(objects, scale):
                 if key not in seen:
                     seen[key] = len(pos)
                     pos.append(V[v]); nrm.append(n)
+                    if uv is not None:
+                        u, t = uv[v]
+                        texcoords.append((1 - u if mat in flip_u else u, 1 - t))  # glTF origin is top left.
                 ind.append(seen[key])
-    return {m: p[:3] for m, p in prims.items() if p[2]}
+    return {m: p[:4] for m, p in prims.items() if p[2]}
 
 
-def write_glb(path, prims, materials, overrides, name, copyright_):
+def write_glb(path, prims, materials, overrides, name, copyright_, textures):
     bin_, views, accessors, gl_mats, gl_prims = bytearray(), [], [], [], []
+    images = []
 
-    def add(blob, target):
+    def add(blob, target=None):
         while len(bin_) % 4:
             bin_.append(0)
-        views.append({"buffer": 0, "byteOffset": len(bin_), "byteLength": len(blob), "target": target})
+        view = {"buffer": 0, "byteOffset": len(bin_), "byteLength": len(blob)}
+        if target is not None:
+            view["target"] = target
+        views.append(view)
         bin_.extend(blob)
         return len(views) - 1
 
-    for mat, (pos, nrm, ind) in sorted(prims.items()):
+    for mat, (pos, nrm, ind, texcoords) in sorted(prims.items()):
         src = materials.get(mat, {})
         rgb = src.get("diffuse") or [0.8, 0.8, 0.8]
         metal, rough = 0.0, 0.6
@@ -176,6 +189,13 @@ def write_glb(path, prims, materials, overrides, name, copyright_):
                           "componentType": 5125 if big else 5123, "count": len(ind), "type": "SCALAR"})
         gl_prims.append({"attributes": {"POSITION": pa, "NORMAL": pa + 1}, "indices": pa + 2,
                          "material": len(gl_mats) - 1})
+        if texcoords:
+            flat = [c for uv in texcoords for c in uv]
+            gl_prims[-1]["attributes"]["TEXCOORD_0"] = len(accessors)
+            accessors.append({"bufferView": add(struct.pack(f"<{len(flat)}f", *flat), 34962),
+                              "componentType": 5126, "count": len(texcoords), "type": "VEC2"})
+            m["pbrMetallicRoughness"]["baseColorTexture"] = {"index": len(images)}
+            images.append({"bufferView": add(textures[mat]), "mimeType": "image/jpeg"})
 
     while len(bin_) % 4:
         bin_.append(0)
@@ -185,6 +205,9 @@ def write_glb(path, prims, materials, overrides, name, copyright_):
     gltf = {"asset": asset, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"name": name, "mesh": 0}],
             "meshes": [{"name": name, "primitives": gl_prims}], "materials": gl_mats, "accessors": accessors,
             "bufferViews": views, "buffers": [{"byteLength": len(bin_)}]}
+    if images:
+        gltf["images"] = images
+        gltf["textures"] = [{"source": i} for i in range(len(images))]
     js = json.dumps(gltf, separators=(",", ":")).encode()
     js += b" " * (-len(js) % 4)
     out = struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(js) + 8 + len(bin_))
@@ -200,6 +223,10 @@ def main():
     ap.add_argument("-o", "--out", required=True, help="output .glb")
     ap.add_argument("--scale", type=float, default=1.0, help="multiply coordinates (3DS units -> metres)")
     ap.add_argument("--mat", action="append", default=[], metavar="NAME=#rrggbb:metal:rough")
+    ap.add_argument("--texture", action="append", default=[], metavar="NAME=FILE",
+                    help="embed a JPEG for this material using its source UVs (repeatable)")
+    ap.add_argument("--flip-u", action="append", default=[], metavar="NAME",
+                    help="flip a material's texture horizontally (repeatable)")
     ap.add_argument("--copyright", default="")
     ap.add_argument("--list", action="store_true", help="only list the objects (name, faces, bbox in file units)")
     ap.add_argument("--drop", action="append", default=[], metavar="OBJECT", help="leave this object out (repeatable)")
@@ -227,8 +254,20 @@ def main():
         if ob["name"] in moves:
             d = moves[ob["name"]]
             ob["verts"] = [(x + d[0], y + d[1], z + d[2]) for x, y, z in ob["verts"]]
-    prims = build_primitives(objects, args.scale)
-    gltf = write_glb(args.out, prims, materials, overrides, Path(args.out).stem, args.copyright)
+    textures = {}
+    for spec in args.texture:
+        name, filename = spec.split("=", 1)
+        data = Path(filename).read_bytes()
+        if not data.startswith(b"\xff\xd8\xff"):
+            ap.error(f"{filename} is not a JPEG")
+        textures[name] = data
+    flip_u = set(args.flip_u)
+    if untextured := flip_u - textures.keys():
+        ap.error(f"--flip-u requires a texture for: {', '.join(sorted(untextured))}")
+    prims = build_primitives(objects, args.scale, textures, flip_u)
+    if unused := textures.keys() - prims.keys():
+        ap.error(f"texture material not used by the mesh: {', '.join(sorted(unused))}")
+    gltf = write_glb(args.out, prims, materials, overrides, Path(args.out).stem, args.copyright, textures)
     lo = [min(a["min"][k] for a in gltf["accessors"] if "min" in a) for k in range(3)]
     hi = [max(a["max"][k] for a in gltf["accessors"] if "max" in a) for k in range(3)]
     tris = sum(len(p[2]) // 3 for p in prims.values())
