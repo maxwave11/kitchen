@@ -161,7 +161,7 @@ def by_id(items):
 
 REMOVED = {"x": "wall + position + gap", "y": "wall + position + gap", "sx": "width / depth", "sy": "width / depth",
            "against": "wall", "group": "parent: <id of a type: group object>"}
-SHAPES = ("portal", "slats", "shelf", "table", "tv", "mirror", "radiator", "rug", "light", "strip", "bulb")      # objects drawn in their own way (not a plain box)
+SHAPES = ("artwork", "portal", "slats", "shelf", "table", "tv", "mirror", "radiator", "rug", "light", "strip", "bulb")      # objects drawn in their own way (not a plain box)
 # what an object is made of, for the photoreal render (render_mode.js); the viewer itself does not use it
 FINISHES = ("fabric", "wood", "plastic", "paint", "satin", "gloss", "metal", "chrome", "stone")
 CONTAINERS = ("group", "kitchen")
@@ -242,10 +242,14 @@ def make_object(o, wall_ids, embed_model, where):
     out.update({k: raw(o.get(k)) for k in LIGHT if o.get(k) is not None})
     if kind == "light" and o.get("pendant") in ("brass", "black"):
         out["pendant"] = o["pendant"]
+        if o.get("mount_on"):
+            out["mount_on"] = o["mount_on"]
     if o.get("model") and isinstance(o.get("smooth_angle"), (int, float)) and not isinstance(o["smooth_angle"], bool):
         angle = o["smooth_angle"]
         if 1 <= angle <= 180:
             out["smooth_angle"] = angle
+    if o.get("hidden_by_default") is True:
+        out["hidden_by_default"] = True
     if o.get("wall_tile") is True:
         out["wall_tile"] = True
     if o.get("follow_wall_cutaway") is True:
@@ -284,6 +288,8 @@ def make_object(o, wall_ids, embed_model, where):
     elif kind == "slats":
         out.update({"rails": raw(o.get("rails"), 10), "rail_width": raw(o.get("rail_width"), 4)})
     elif kind == "shelf":
+        if o.get("decor") == "books":
+            out["decor"] = "books"
         out.update({"shelves": raw(o.get("shelves"), 4), "board": raw(o.get("board"), 1.8), "plinth": raw(o.get("plinth"), 0),
                     "inner": str(o.get("inner") or "#b08b5e"),
                     "led": o.get("led") is not False})
