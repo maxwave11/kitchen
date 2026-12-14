@@ -288,6 +288,8 @@ def make_object(o, wall_ids, embed_model, where):
     elif kind == "slats":
         out.update({"rails": raw(o.get("rails"), 10), "rail_width": raw(o.get("rail_width"), 4)})
     elif kind == "shelf":
+        if o.get("top_cover"):
+            out["top_cover"] = o["top_cover"]
         if o.get("decor") == "books":
             out["decor"] = "books"
         out.update({"shelves": raw(o.get("shelves"), 4), "board": raw(o.get("board"), 1.8), "plinth": raw(o.get("plinth"), 0),

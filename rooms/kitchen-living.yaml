@@ -421,9 +421,9 @@ objects:
     label: "Потолочная секция над столом"
     parent: bar-set
     wall: C-D
-    position: "=bar.position + (bar.width - width) / 2"
-    gap: "=bar.gap"
-    width: 46
+    position: "=n-upper.position + n-upper.width"
+    gap: "=n-upper.gap"
+    width: "=bar.width + 2 * (bar.position - position)"
     depth: "=bar.depth"
     height: 8
     elevation: "=mezz.level - height"
@@ -437,11 +437,14 @@ objects:
     parent: bar-set
     type: shelf
     decor: books
+    top_cover: bar-canopy
+    params:
+      left_depth: {value: 7, label: "Глубина боковины у окна"}
     wall: C-D
     position: "=bar-canopy.position"
     gap: "=bar-canopy.gap"
     width: "=bar-canopy.width"
-    depth: 30
+    depth: "=n-upper.depth"
     elevation: "=n-upper.elevation"
     height: "=bar-canopy.elevation - elevation"
     shelves: 1
@@ -856,6 +859,7 @@ furniture: []
 accessories: []
 
 notes: |
+  2026-12-14: Shelf flush with C-D uppers, short window-side return, canopy serves as its top.
   2026-12-14: Oak shelf and canopy for both pendants, botanical print, optional central slats under the table.
   2026-12-14: Two warm pendants above the table, under-cabinet LEDs and a coffee setting.
   2026-12-14: Limestone backsplash on both walls. Oak table with open sides, taller Rio chairs, two place settings and plants.

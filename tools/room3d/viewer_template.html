@@ -1096,7 +1096,8 @@ function build() {
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial(
         picked ? { color: 0xff7a00, depthTest: false } : { color: 0x000000, transparent: true, opacity: .3 }));
       if (picked) edges.renderOrder = 10;
-      m.add(edges); root.add(m); pickables.push(m);
+      if (!room.objects.some(item => item.top_cover === o.id)) m.add(edges);
+      root.add(m); pickables.push(m);
       return m;
     };
     const pal = palOf(o);
@@ -1799,19 +1800,31 @@ function placeShelf(o, w, picked) {
   const pl = clamp(o.plinth ?? 0, 0, Hh / 2), E = .2;
   const car = new THREE.MeshStandardMaterial({ color: o.color, roughness: .5 });
   const inn = new THREE.MeshStandardMaterial({ color: o.inner || '#b08b5e', roughness: .6 });
-  const iw = W - 2 * b, z0 = pl + b, z1 = Hh - b, ih = Math.max(0, z1 - z0);
-  [-1, 1].forEach(s => lbox(g, o, b, Hh, D, s * (W - b) / 2, Hh / 2, 0, car, E));          // sides
-  lbox(g, o, iw, b, D, 0, Hh - b / 2, 0, car, E);                                            // top
-  lbox(g, o, iw, b, D, 0, pl + b / 2, 0, car, E);                                            // bottom
+  const covered = o.top_cover && byId(o.top_cover) && !hid.has(o.top_cover);
+  const iw = W - 2 * b, z0 = pl + b, z1 = covered ? Hh : Hh - b, ih = Math.max(0, z1 - z0);
+  const left = clamp(o.left_depth ?? D, back, D), open = left < D;
+  const edge = covered || open ? 0 : E;
+  // On the open side the shelf boards extend all the way to the outside edge.
+  const span = open ? W - b : iw, cx = open ? -b / 2 : 0;
+  lbox(g, o, b, Hh, D, (W - b) / 2, Hh / 2, 0, car, edge);
+  if (!open) lbox(g, o, b, Hh, D, -(W - b) / 2, Hh / 2, 0, car, edge);
+  if (!covered) lbox(g, o, span, b, D, cx, Hh - b / 2, 0, car, edge);
+  lbox(g, o, span, b, D, cx, pl + b / 2, 0, car, edge);
   if (pl > 0) lbox(g, o, iw, pl, b, 0, pl / 2, D / 2 - Math.min(4, D / 4) - b / 2, car, E);   // plinth, recessed
-  if (ih > 0) lbox(g, o, iw, ih, back, 0, (z0 + z1) / 2, -D / 2 + back / 2, inn, E);         // back panel
+  if (!open && ih > 0) lbox(g, o, iw, ih, back, 0, (z0 + z1) / 2, -D / 2 + back / 2, inn, edge);      // back panel
   const n = Math.min(Math.max(0, Math.round(o.shelves ?? 4)), Math.floor(ih / (b + 2))), sd = D - back;
   const step = (ih - n * b) / (n + 1), under = [];                                          // compartment height; undersides of the boards
   for (let i = 1; i <= n; i++) {
     const y = z0 + i * step + (i - 1) * b;
-    lbox(g, o, iw, b, sd, 0, y + b / 2, back / 2, inn, E); under.push(y);
+    if (open) lbox(g, o, span, b, D, cx, y + b / 2, 0, inn, edge);
+    else lbox(g, o, iw, b, sd, 0, y + b / 2, back / 2, inn, edge);
+    under.push(y);
   }
   under.push(z1);
+  if (open && step > 0) for (const y of under) {
+    lbox(g, o, b, step, left, -(W - b) / 2, y - step / 2, (left - D) / 2, car);
+    lbox(g, o, iw, step, back, 0, y - step / 2, (back - D) / 2, inn);
+  }
   const surface = R.cabinet_materials?.[variantOf(o).surface_material];
   if (surface) for (const mesh of g.children)
     applyCabinetTexture(mesh, surface, [0, 1, 2, 3, 4, 5], mesh.material === car ? o.color : o.inner);
