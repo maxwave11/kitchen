@@ -437,8 +437,11 @@ objects:
     parent: bar-set
     type: shelf
     decor: books
+    lumens_m: 0
+    kelvin: 3000
     top_cover: bar-canopy
     params:
+      corner_radius: {value: 10, label: "Радиус скругления полок"}
       left_depth: {value: 7, label: "Глубина боковины у окна"}
     wall: C-D
     position: "=bar-canopy.position"
@@ -859,6 +862,7 @@ furniture: []
 accessories: []
 
 notes: |
+  2026-12-14: Round only the living-room front corner of each open shelf board.
   2026-12-14: Shelf flush with C-D uppers, short window-side return, canopy serves as its top.
   2026-12-14: Oak shelf and canopy for both pendants, botanical print, optional central slats under the table.
   2026-12-14: Two warm pendants above the table, under-cabinet LEDs and a coffee setting.

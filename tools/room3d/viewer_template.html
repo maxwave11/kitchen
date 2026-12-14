@@ -631,6 +631,7 @@ const rangeOf = (it, k) => {
     gap: [ex.t0 - PAD, ex.t1 + PAD], top: [0, 10],            // gap < 0: sunk into / behind the wall (a niche, a door leaf in the wall)
     rails: [1, 80], rail_width: [.5, (it.type === 'slats' ? it.width : it.depth) / it.rails], rail_thickness: [.5, Math.min(it.width / 2, it.height)],
     leg: [1, Math.min(it.width, it.depth) / 2],
+    corner_radius: [0, Math.max(0, Math.min(it.width - it.board, it.depth - it.left_depth))],
     shelves: [0, 30], board: [.5, 5], plinth: [0, 30],
     mullion: [10, it.width - 10], doors: [it.kitchen ? 1 : 0, 12], panel: [.5, it.depth], stand: [0, it.height - 10],
     ...LIGHT_RANGE, kelvin: kelvinRange(it),
@@ -1482,7 +1483,7 @@ const planBox = (b, z0, z1, mat) => {
 const tileMaps = new Map();
 const tileLoader = new THREE.TextureLoader();
 const cabinetMaps = new Map();
-function applyCabinetTexture(mesh, { image, width, height, roughness, base_color }, faces, tint) {
+function cabinetMaterial({ image, roughness, base_color }, tint) {
   if (!cabinetMaps.has(image)) {
     const map = tileLoader.load(R.textures[image]);
     map.colorSpace = THREE.SRGBColorSpace;
@@ -1494,7 +1495,11 @@ function applyCabinetTexture(mesh, { image, width, height, roughness, base_color
     const base = new THREE.Color(base_color);
     color.setRGB(color.r / base.r, color.g / base.g, color.b / base.b);
   }
-  const wood = new THREE.MeshStandardMaterial({ map: cabinetMaps.get(image), roughness, color });
+  return new THREE.MeshStandardMaterial({ map: cabinetMaps.get(image), roughness, color });
+}
+function applyCabinetTexture(mesh, surface, faces, tint) {
+  const { width, height } = surface;
+  const wood = cabinetMaterial(surface, tint);
   mesh.material = Array.from({ length: 6 }, (_, face) => faces.includes(face) ? wood : mesh.material);
   const { uv, normal } = mesh.geometry.attributes;
   const size = mesh.geometry.parameters;
@@ -1794,6 +1799,35 @@ function placeSlats(o, w, picked) {
 // 0 = none), a thin back panel; `shelves` inner shelves spread evenly between the bottom and the top, `board` = board thickness.
 // color = the carcass (sides, top, bottom, plinth), inner = back panel and shelves. lumens_m > 0: an LED strip under the front edge
 // of every shelf and of the top, lighting the compartment below (an area light facing down, on in the «Вечер» mode, as type: strip).
+// Looking at the shelf, local -X is the open end and +Z is the front.
+function shelfBoardGeometry(width, depth, thickness, radius, surface) {
+  const x = width * S / 2, z = depth * S / 2, r = radius * S;
+  const profile = new THREE.Shape();
+  profile.moveTo(-x, z);
+  profile.lineTo(x, z);
+  profile.lineTo(x, -z);
+  profile.lineTo(-x + r, -z);
+  profile.absarc(-x + r, -z + r, r, -Math.PI / 2, -Math.PI, true);
+  profile.closePath();
+  const geo = new THREE.ExtrudeGeometry(profile, {depth: thickness * S, bevelEnabled: false, curveSegments: 20})
+    .rotateX(-Math.PI / 2).translate(0, -thickness * S / 2, 0);
+  if (surface) {
+    // Unwrap the front edge continuously around the quarter circle to the left side.
+    const {position, normal, uv} = geo.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const px = position.getX(i), pz = position.getZ(i);
+      const top = Math.abs(normal.getY(i)) > .5;
+      let u = px;
+      if (!top && px < -x + r) {
+        const dz = pz - z + r;
+        u = -x + r - (dz < 0 ? Math.PI * r / 2 - dz : r * Math.atan2(-x + r - px, dz));
+      }
+      uv.setXY(i, .5 + u / (S * surface.width), .5 + (top ? -pz : position.getY(i)) / (S * surface.height));
+    }
+  }
+  return geo;
+}
+
 function placeShelf(o, w, picked) {
   const g = localFrame(o, w), W = o.width, D = o.depth, Hh = o.height;
   const b = clamp(o.board ?? 1.8, .5, Math.min(W / 3, Hh / 4, D / 2)), back = Math.min(.8, b);
@@ -1809,14 +1843,25 @@ function placeShelf(o, w, picked) {
   lbox(g, o, b, Hh, D, (W - b) / 2, Hh / 2, 0, car, edge);
   if (!open) lbox(g, o, b, Hh, D, -(W - b) / 2, Hh / 2, 0, car, edge);
   if (!covered) lbox(g, o, span, b, D, cx, Hh - b / 2, 0, car, edge);
-  lbox(g, o, span, b, D, cx, pl + b / 2, 0, car, edge);
+  const surface = R.cabinet_materials?.[variantOf(o).surface_material];
+  const radius = clamp(o.corner_radius ?? 0, 0, Math.min(span, D - left));
+  const rounded = radius > 0 && shelfBoardGeometry(span, D, b, radius, surface);
+  const board = (y, mat) => {
+    if (!rounded) return lbox(g, o, span, b, D, cx, y, 0, mat, edge);
+    const mesh = new THREE.Mesh(rounded, mat);
+    mesh.position.set(cx * S, y * S, 0);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.userData.id = o.id;
+    g.add(mesh); pickables.push(mesh);
+  };
+  board(pl + b / 2, car);
   if (pl > 0) lbox(g, o, iw, pl, b, 0, pl / 2, D / 2 - Math.min(4, D / 4) - b / 2, car, E);   // plinth, recessed
   if (!open && ih > 0) lbox(g, o, iw, ih, back, 0, (z0 + z1) / 2, -D / 2 + back / 2, inn, edge);      // back panel
   const n = Math.min(Math.max(0, Math.round(o.shelves ?? 4)), Math.floor(ih / (b + 2))), sd = D - back;
   const step = (ih - n * b) / (n + 1), under = [];                                          // compartment height; undersides of the boards
   for (let i = 1; i <= n; i++) {
     const y = z0 + i * step + (i - 1) * b;
-    if (open) lbox(g, o, span, b, D, cx, y + b / 2, 0, inn, edge);
+    if (open) board(y + b / 2, inn);
     else lbox(g, o, iw, b, sd, 0, y + b / 2, back / 2, inn, edge);
     under.push(y);
   }
@@ -1825,9 +1870,11 @@ function placeShelf(o, w, picked) {
     lbox(g, o, b, step, left, -(W - b) / 2, y - step / 2, (left - D) / 2, car);
     lbox(g, o, iw, step, back, 0, y - step / 2, (back - D) / 2, inn);
   }
-  const surface = R.cabinet_materials?.[variantOf(o).surface_material];
-  if (surface) for (const mesh of g.children)
-    applyCabinetTexture(mesh, surface, [0, 1, 2, 3, 4, 5], mesh.material === car ? o.color : o.inner);
+  if (surface) for (const mesh of g.children) {
+    const tint = mesh.material === car ? o.color : o.inner;
+    if (mesh.geometry === rounded) mesh.material = cabinetMaterial(surface, tint);
+    else applyCabinetTexture(mesh, surface, [0, 1, 2, 3, 4, 5], tint);
+  }
   if (o.decor === 'books') {
     const scale = Math.min(iw / 42, sd / 26, step / 36);
     if (scale > 0) under.forEach((y, i) => shelfBooks(g, o, y - step, scale, i));
@@ -2725,7 +2772,8 @@ const sections = it => it.kind ? [
   ...(it.doors != null ? [['Фасады', [['doors', it.facade_layout === 'drawers' ? 'Ящиков' : 'Дверец']]]] : []),
   ...(it.type === 'tv' ? [['Телевизор', [['panel', 'Толщина панели'], ['stand', 'Высота подставки под панелью']]]] : []),
   ...(it.type === 'slats' ? [['Рейки', [['rails', 'Количество'], ['rail_width', 'Ширина рейки']]]] : []),
-  ...(it.type === 'shelf' ? [['Полки', [['shelves', 'Количество полок'], ['board', 'Толщина щита'], ['plinth', 'Цоколь']]],
+  ...(it.type === 'shelf' ? [['Полки', [['shelves', 'Количество полок'], ['board', 'Толщина щита'], ['plinth', 'Цоколь'],
+    ...(it.params?.corner_radius ? [['corner_radius', it.params.corner_radius.label]] : [])]],
     ['Подсветка полок', [['lumens_m', 'Световой поток на метр (0 — нет)'], ['kelvin', 'Цветовая температура']]]] : []),
   ...(it.type === 'portal' ? [['Рейки', [['rails', 'Количество'], ['rail_width', 'Ширина рейки (в глубину)'], ['rail_thickness', 'Толщина рейки']]]] : []),
 ];
