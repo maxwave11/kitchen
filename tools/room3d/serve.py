@@ -16,6 +16,7 @@ Usage (from the repo root):
 No auth: bind to 127.0.0.1 unless you trust the network.
 """
 import argparse
+import io
 import json
 import math
 import re
@@ -31,6 +32,8 @@ from urllib.request import urlopen
 
 import yaml
 
+from browser_assets import VENDOR, localize
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent                       # repo root
 VIEWER = ROOT / "viewer"
@@ -41,9 +44,10 @@ NUMBERS = {"position", "gap", "elevation", "rotation", "width", "depth", "height
            "rails", "rail_width", "rail_thickness", "shelves", "board", "plinth", "leg", "sill", "mullion", "doors", "panel", "stand",
            "lumens", "lumens_m", "kelvin", "beam",
            "illuminance", "altitude", "azimuth", "luminance", "overcast", "kelvin_overcast", "reflectance", "smooth_angle"}
-COLORS = {"facade", "carcass", "worktop", "color", "inner"}
+COLORS = {"facade", "fridge_facade", "carcass", "worktop", "color", "inner"}
 BOOLS = {"led", "shadow", "doors_open"}                   # on / off switches: true | false
 CHOICES = {"finish": {"fabric", "wood", "plastic", "paint", "satin", "gloss", "metal", "chrome", "stone"}}   # a word from a list
+CHOICES["facade_material"] = CHOICES["fridge_material"] = {"matte", "satin", "oak"}
 LINK = re.compile(r"^=[\w\s.+\-*/()]*$")        # "=lower.height + lower.top"
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 YAML_KEY = {"sill": "sill_height"}              # viewer name -> YAML name (windows)
@@ -283,6 +287,20 @@ def rebuild(html, room_yaml):
 
 
 class Handler(SimpleHTTPRequestHandler):
+    def send_head(self):
+        path = Path(self.translate_path(self.path))
+        if VENDOR.is_dir() and path.parent == VIEWER and (path.suffix == ".html" or path.name == "pathtrace-test.js"):
+            try:
+                data = localize(path.read_bytes())
+            except OSError:
+                return super().send_head()
+            self.send_response(200)
+            self.send_header("Content-Type", self.guess_type(str(path)))
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            return io.BytesIO(data)
+        return super().send_head()
+
     def end_headers(self):
         self.send_header("Cache-Control", "no-cache")          # the page changes with every save
         super().end_headers()

@@ -3,3 +3,4 @@ __pycache__/
 .DS_Store
 /.codex-remote-attachments/
 /.planner-visibility/
+/viewer/vendor/

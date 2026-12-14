@@ -74,6 +74,7 @@
   sl-tree > sl-tree-item > .nm { font-weight:600; }
   sl-tree-item sl-tree-item[data-key] > .nm { color:var(--muted); }
   sl-tree-item.off > .nm, sl-tree-item.off > .sw { opacity:.4; }
+  .lamp-power.lit::part(base) { color:#cb880e; }
   .tb { flex:none; font-size:14px; } .tb::part(base) { padding:2px 4px; color:var(--muted); } .tb::part(base):hover { color:var(--ink); }
 
   /* right panel: inspector */
@@ -284,9 +285,10 @@ const isGroup = it => it.type === 'group' || it.type === 'kitchen';       // a c
 // ONE main colour (`color`) is editable for a simple object: a plain box, a sofa / chair model, a portal, a slat wall. Not for composite
 // ones (table: legs + top, tv, radiator, rug, an object with doors) nor for kitchen cabinets (they follow the kitchen palette).
 // A `kitchen: panel` board has its own colour too (a stand-in for a wall); without one it takes the carcass colour.
-const hasColor = it => !it.kind && !isGroup(it) && !it.palette_role && (!it.kitchen || it.kitchen === 'panel') && !['table', 'tv', 'mirror', 'radiator', 'rug', ...LIGHT_TYPES].includes(it.type) && it.doors == null;
+const hasColor = it => !it.kind && !isGroup(it) && !it.palette_role && (!it.kitchen || it.kitchen === 'panel') && !['tv', 'mirror', 'radiator', 'rug', ...LIGHT_TYPES].includes(it.type) && it.doors == null;
 // the palette of every `kitchen:` cabinet = the room's `type: kitchen` object: fronts, carcass (sides, top, bottom), worktops
 const PAL = [['facade', 'Фасады'], ['carcass', 'Корпус'], ['worktop', 'Столешница']];
+const FRONT_FIELDS = ['facade_material', 'fridge_material', 'fridge_facade'];
 const hasPalette = it => isGroup(it) && PAL.every(([key]) => it[key]);
 const variantOf = it => it.variants?.[it.variant] || {};
 const palOf = o => {
@@ -296,7 +298,9 @@ const palOf = o => {
     }
   }
   const k = roomById(o.room).objects.find(x => x.type === 'kitchen');
-  return { facade: '#e9e6df', carcass: '#d8cfc4', worktop: '#6b6259', ...Object.fromEntries(PAL.map(([c]) => [c, k?.[c]]).filter(([, v]) => v)) };
+  const fridge = o.facade_group === 'fridge';
+  const material = fridge ? k?.fridge_material : k?.facade_material;
+  return { material, facade: '#e9e6df', carcass: '#d8cfc4', worktop: '#6b6259', ...Object.fromEntries(PAL.map(([c]) => [c, fridge && c === 'facade' ? k?.fridge_facade : k?.[c]]).filter(([, v]) => v)) };
 };
 const S = 0.01;                                    // cm -> m
 const P = (x, y, z = 0) => new THREE.Vector3(x * S, z * S, -y * S);   // plan (x east, y north, z up)
@@ -494,7 +498,7 @@ function followsWallCutaway(o) {
   return false;
 }
 const underSel = o => { for (let x = o; x; x = x.parent && byId(x.parent)) if (x.id === sel) return true; return false; };   // the selected item or a container above it
-const keysOf = it => it.kind ? KEYS.hole : [...KEYS.object, ...PAL.map(([c]) => c), ...(hasColor(it) ? ['color'] : []), ...(it.type === 'shelf' ? ['inner', 'led'] : []), ...(castsShadow(it) ? ['shadow'] : []), ...(hasFinish(it) ? ['finish'] : []), ...(it.model ? ['smooth_angle'] : []), ...(it.variants ? ['variant'] : []), ...(swingCabinet(it) ? ['doors_open'] : []), ...Object.keys(it.params || {})];
+const keysOf = it => it.kind ? KEYS.hole : [...KEYS.object, ...(it.type === 'kitchen' ? FRONT_FIELDS : []), ...PAL.map(([c]) => c), ...(hasColor(it) ? ['color'] : []), ...(it.type === 'shelf' ? ['inner', 'led'] : []), ...(castsShadow(it) ? ['shadow'] : []), ...(hasFinish(it) ? ['finish'] : []), ...(it.model ? ['smooth_angle'] : []), ...(it.variants ? ['variant'] : []), ...(swingCabinet(it) ? ['doors_open'] : []), ...Object.keys(it.params || {})];
 // what an object is made of, for the photoreal render (render_mode.js): any object with a body - not openings, containers, light sources
 function hasFinish(it) { return !it.kind && !isGroup(it) && it.type !== 'mirror' && !LIGHT_TYPES.includes(it.type); }
 const FINISHES = [['auto', 'как во вьюере / по типу'], ['fabric', 'ткань'], ['wood', 'дерево'], ['plastic', 'пластик'], ['paint', 'матовая краска'],
@@ -628,7 +632,7 @@ const rangeOf = (it, k) => {
     rails: [1, 80], rail_width: [.5, (it.type === 'slats' ? it.width : it.depth) / it.rails], rail_thickness: [.5, Math.min(it.width / 2, it.height)],
     leg: [1, Math.min(it.width, it.depth) / 2],
     shelves: [0, 30], board: [.5, 5], plinth: [0, 30],
-    mullion: [10, it.width - 10], doors: [0, 12], panel: [.5, it.depth], stand: [0, it.height - 10],
+    mullion: [10, it.width - 10], doors: [it.kitchen ? 1 : 0, 12], panel: [.5, it.depth], stand: [0, it.height - 10],
     ...LIGHT_RANGE, kelvin: kelvinRange(it),
     ...(it.type === 'shelf' ? { lumens_m: [0, 3000] } : {}),   // 0 = the shelf lights are off
   })[k];
@@ -694,6 +698,20 @@ const MODES = {
   night: { wb: 3600, bg: [0x262a36, 0x15171e], sun: false, sky: null,       lamps: true },
 };
 let lightMode = MODES[ui.light] ? ui.light : 'sun';
+// Transient switches belong to a fixture, not to the Three.js lights recreated by build().
+const lampOverrides = new Map();
+const lampOn = o => lampOverrides.get(o.id) ?? (MODES[lightMode].lamps && o.led !== false);
+function lampMembers(o) {
+  if (isGroup(o)) return OBJECTS.filter(child => child.parent === o.id).flatMap(lampMembers);
+  return ['light', 'bulb', 'strip', 'shelf'].includes(o.type) ? [o] : [];
+}
+function toggleLamps(members) {
+  const visible = members.filter(o => !hid.has(o.id));
+  const on = !visible.every(lampOn);
+  for (const o of visible) lampOverrides.set(o.id, on);
+  applyMode();
+  renderTree();
+}
 // black-body colour (Tanner Helland's fit, sRGB) -> linear; seen by a camera white-balanced to `wb` kelvin, brightest channel = 1
 function kelvinRGB(k) {
   const t = k / 100;
@@ -1098,6 +1116,7 @@ function build() {
     const doorThickness = insetFront ? Math.min(1.8, o.depth / 2) : 1.8;
     const front = w.nx * w.dy - w.ny * w.dx > 0 ? -1 : 1;
     const sideMaterial = R.cabinet_materials?.[style.side_material];
+    const toe = clamp(o.toe || 0, 0, o.height / 2);
     let body;
     if (swings) {
       const { width, depth, height, elevation } = o;
@@ -1105,7 +1124,7 @@ function build() {
       const lowerHeight = clamp(o.plinth ?? 0, 0, height / 2);
       const panel = (x0, x1, t0, t1, bottom, top) => {
         const meshes = pieces({ x0, x1, t0, t1, z0: elevation + bottom, z1: elevation + top }, bodyColor, .6);
-        if (sideMaterial) meshes.forEach(mesh => applyCabinetWood(mesh, sideMaterial, [0, 1, 2, 3, 4, 5]));
+        if (sideMaterial) meshes.forEach(mesh => applyCabinetTexture(mesh, sideMaterial, [0, 1, 2, 3, 4, 5]));
       };
       panel(0, width, 0, board, 0, height);                              // back
       panel(0, board, board, cabinetDepth, 0, height);
@@ -1140,8 +1159,12 @@ function build() {
       for (const [x, face] of [[0, 1], [width - board, 0]]) {
         const lower = panel(x, x + board, board, depth, board, nicheHeight);
         const upper = panel(x, x + board, board, upperDepth, nicheHeight + board, height - board);
-        if (sideMaterial) for (const mesh of [...lower, ...upper]) applyCabinetWood(mesh, sideMaterial, [face]);
+        if (sideMaterial) for (const mesh of [...lower, ...upper]) applyCabinetTexture(mesh, sideMaterial, [face]);
       }
+    } else if (o.fronts) {
+      if (toe) pieces({ x0: 0, x1: o.width, t0: 0, t1: Math.max(1, o.depth - 6),
+                        z0: o.elevation, z1: o.elevation + toe }, '#42372d', .8);
+      body = box(Math.max(1, o.depth - 1.7), o.elevation + toe, o.height - toe, bodyColor);
     } else {
       body = box(lowerPull ? o.depth - doorThickness : o.depth, o.elevation, o.height, bodyColor, .6, !!o.gloss);
     }
@@ -1150,9 +1173,9 @@ function build() {
     }
     const surfaceMaterial = R.cabinet_materials?.[style.surface_material];
     if (surfaceMaterial && body?.geometry?.type === 'BoxGeometry') {
-      applyCabinetWood(body, surfaceMaterial, [0, 1, 2, 3, 4, 5]);
+      applyCabinetTexture(body, surfaceMaterial, [0, 1, 2, 3, 4, 5], surfaceMaterial.tintable ? o.color : undefined);
     } else if (sideMaterial && body?.geometry?.type === 'BoxGeometry') {
-      applyCabinetWood(body, sideMaterial, lowerPull ? [0, 1, 3, front > 0 ? 4 : 5] : [0, 1]);
+      applyCabinetTexture(body, sideMaterial, lowerPull ? [0, 1, 3, front > 0 ? 4 : 5] : [0, 1]);
     } else if (style.carcass_finish === 'wood' && body?.material) {
       body.material.map = verticalWoodGrain();
     }
@@ -1165,14 +1188,52 @@ function build() {
       // facade_side: front (default, the room side) | start / end (the side facing the wall's first / second corner,
       // e.g. a peninsula whose doors face the kitchen run)
       const side = o.facade_side || 'front', across = side !== 'front';
-      if (niches.length && !across) {                 // the front panel with the niche cut out
-        pieces({ x0: .2, x1: o.width - .2, t0: o.depth - 1.7, t1: o.depth + .1, z0: o.elevation + .2, z1: o.elevation + o.height - .2 }, pal.facade, .45);
+      const roughness = pal.material === 'matte' ? .88 : .45;
+      const oak = pal.material === 'oak' && R.cabinet_materials?.['bathroom-oak'];
+      const finishFront = mesh => {
+        if (!oak) return;
+        applyCabinetTexture(mesh, oak, [0, 1, 2, 3, 4, 5], pal.facade);
+        // Keep the grain continuous between the two appliance doors.
+        if (o.fronts && o.facade_group === 'fridge') {
+          const { uv, normal } = mesh.geometry.attributes;
+          const h = mesh.geometry.parameters.height / S;
+          const center = mesh.position.y / S - o.elevation;
+          for (let i = 0; i < uv.count; i++) {
+            if (!normal.getY(i)) uv.setY(i, (center + Math.sign(uv.getY(i) - .5) * h / 2) / o.height);
+          }
+        }
+      };
+      if (!across) {
+        // Keep the carcass in the blind corner, but stop the doors at the adjoining run.
+        const span = o.blind_end ? Math.min(o.width, w.L - o.position - o.blind_end) : o.width;
+        const count = clamp(doorCount || 1, 1, 12);
+        const columns = o.fronts || Array.from({ length: count }, (_, i) => ({ end: span * (i + 1) / count }));
+        const dim = v => typeof v === 'string' ? o[v] : v;
+        let left = 0;
+        for (const column of columns) {
+          const right = clamp(dim(column.end ?? span), left, span);
+          if (right <= left) continue;
+          const inset = Math.min(.2, (right - left) / 4);
+          const x = { x0: left + inset, x1: right - inset };
+          let bottom = toe + .2;
+          for (const top of [...(column.splits || []).map(dim), o.height]) {
+            const rail = top < o.height ? column.rail || 0 : 0;
+            const gap = rail ? rail / 2 : .2;
+            if (top > o.height || top - gap <= bottom) continue;
+            pieces({ ...x, t0: o.depth - 1.7, t1: o.depth + .1,
+                     z0: o.elevation + bottom, z1: o.elevation + top - gap }, pal.facade, roughness).forEach(finishFront);
+            if (rail) pieces({ ...x, t0: o.depth - 1.7, t1: o.depth - .8,
+                              z0: o.elevation + top - gap, z1: o.elevation + top + gap }, '#39332d', .38);
+            bottom = top + gap;
+          }
+          left = right;
+        }
       } else {
-      const g = across ? new THREE.BoxGeometry(1.8 * S, (o.height - .4) * S, (o.depth - .4) * S)
-                       : new THREE.BoxGeometry((o.width - .4) * S, (o.height - .4) * S, 1.8 * S);
-      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: pal.facade, roughness: .45 }));
-      const u = side === 'start' ? o.position + .8 : side === 'end' ? o.position + o.width - .8 : o.position + o.width / 2;
-      const t = across ? o.gap + o.depth / 2 : o.gap + o.depth - .8;
+      const g = new THREE.BoxGeometry(1.8 * S, (o.height - .4) * S, (o.depth - .4) * S);
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: pal.facade, roughness }));
+      finishFront(m);
+      const u = side === 'start' ? o.position + .8 : o.position + o.width - .8;
+      const t = o.gap + o.depth / 2;
       m.position.copy(P(w.a[0] + w.dx * u - w.nx * t, w.a[1] + w.dy * u - w.ny * t, o.elevation + o.height / 2));
       m.rotation.y = Math.atan2(w.dy, w.dx);
       m.castShadow = m.receiveShadow = true; m.userData.id = o.id;
@@ -1419,14 +1480,19 @@ const planBox = (b, z0, z1, mat) => {
 const tileMaps = new Map();
 const tileLoader = new THREE.TextureLoader();
 const cabinetMaps = new Map();
-function applyCabinetWood(mesh, { image, width, height, roughness }, faces) {
+function applyCabinetTexture(mesh, { image, width, height, roughness, base_color }, faces, tint) {
   if (!cabinetMaps.has(image)) {
     const map = tileLoader.load(R.textures[image]);
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 8;
     cabinetMaps.set(image, map);
   }
-  const wood = new THREE.MeshStandardMaterial({ map: cabinetMaps.get(image), roughness });
+  const color = new THREE.Color(tint ?? 0xffffff);
+  if (tint && base_color) {
+    const base = new THREE.Color(base_color);
+    color.setRGB(color.r / base.r, color.g / base.g, color.b / base.b);
+  }
+  const wood = new THREE.MeshStandardMaterial({ map: cabinetMaps.get(image), roughness, color });
   mesh.material = Array.from({ length: 6 }, (_, face) => faces.includes(face) ? wood : mesh.material);
   const { uv, normal } = mesh.geometry.attributes;
   const size = mesh.geometry.parameters;
@@ -1577,6 +1643,32 @@ function tintMaterial(M, mat, hex) {
   tinted.set(key, out);
   return out;
 }
+function addTopGlass(o, w, fit, holder) {
+  // Copy only the flat screen triangles, preserving the GLB's curved corners and bezel.
+  // Reflector expects its local plane in XY with the normal along +Z.
+  fit.updateMatrixWorld(true);
+  const top = o.height * S / 2, vertices = [];
+  fit.traverse(mesh => {
+    if (!mesh.isMesh) return;
+    const { index, attributes: { position } } = mesh.geometry;
+    const points = Array.from({ length: position.count }, (_, i) =>
+      new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld));
+    const point = i => points[index ? index.getX(i) : i];
+    for (let i = 0; i < (index?.count ?? position.count); i += 3) {
+      const face = [point(i), point(i + 1), point(i + 2)];
+      if (face.every(p => Math.abs(p.y - top) < 1e-6))
+        for (const p of face) vertices.push(p.x, -p.z, 0);
+    }
+  });
+  if (vertices.length) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    geo.computeVertexNormals();
+    const glass = glassMirror(o, w, holder, geo, 384, o.depth / o.width);
+    glass.rotation.x = -Math.PI / 2;
+    glass.position.y = top + .0001;
+  }
+}
 function placeModel(o, w, picked) {
   const M = models[o.model];
   const inner = M.scene.clone(true);                 // shares geometry and materials with the loaded model
@@ -1601,9 +1693,10 @@ function placeModel(o, w, picked) {
   holder.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, inward));
   const u = o.position + o.width / 2, t = o.gap + o.depth / 2;
   holder.position.copy(P(w.a[0] + w.dx * u - w.nx * t, w.a[1] + w.dy * u - w.ny * t, o.elevation + o.height / 2));
+  if (o.mirror?.face === 'top') addTopGlass(o, w, fit, holder);
   holder.add(fit);
   root.add(holder);
-  if (o.gloss && o.mirror) {                          // reflecting glass on the front (an oven door): mirror: {width, height, bottom, back} (cm)
+  if (o.gloss && o.mirror && o.mirror.face !== 'top') {                          // reflecting glass on the front (an oven door): mirror: {width, height, bottom, back} (cm)
     const m = o.mirror, g = localFrame(o, w);
     const mm = glassMirror(o, w, g, new THREE.PlaneGeometry(m.width * S, m.height * S), 1024, m.height / m.width);
     mm.position.set(0, (m.bottom + m.height / 2) * S, (o.depth / 2 - (m.back ?? 0) + .12) * S);
@@ -1715,7 +1808,7 @@ function placeShelf(o, w, picked) {
     lbox(g, o, iw, b, sd, 0, y + b / 2, back / 2, inn, E); under.push(y);
   }
   under.push(z1);
-  const lm = o.led === false ? 0 : o.lumens_m ?? 0;                       // led: false = the lighting is switched off
+  const lm = o.lumens_m ?? 0;
   if (lm > 0 && iw > 1) under.forEach(y => {
     const dw = 1.2, lensMat = new THREE.MeshStandardMaterial({ color: 0xf4f2ec, roughness: .4, emissive: 0xffffff, emissiveIntensity: 0 });
     const lens = new THREE.Mesh(new THREE.PlaneGeometry(iw * S, dw * S), lensMat);
@@ -1723,7 +1816,7 @@ function placeShelf(o, w, picked) {
     g.add(lens); pickables.push(lens);
     const strip = new THREE.RectAreaLight(0xffffff, lm / (dw * S * Math.PI) * LUX, iw * S, dw * S);
     strip.position.set(0, (y - .1) * S, (D / 2 - 3) * S); strip.rotateX(-Math.PI / 2);     // shining down into the compartment
-    strip.userData = { kelvin: o.kelvin ?? 3000, lens: lensMat, flux: lm * iw / 100 };
+    strip.userData = { fixture: o.id, kelvin: o.kelvin ?? 3000, lens: lensMat, flux: lm * iw / 100 };
     g.add(strip); lamps.push(strip);
   });
   if (picked) selectionBox(o, w);
@@ -1732,12 +1825,14 @@ function placeShelf(o, w, picked) {
 // height = to the top surface, top = slab thickness, leg = leg section; legs stand 5 cm in from the slab edges.
 // kitchen: true -> the slab in kitchen_colors.worktop (reads as a continuation of the worktop); legs in `color`.
 function placeTable(o, w, picked) {
+  const surface = R.cabinet_materials?.[variantOf(o).surface_material];
   const th = Math.min(o.top || 4, o.height), lg = Math.min(o.leg || 5, o.width / 2, o.depth / 2);
   const ins = Math.min(5, (o.width - 2 * lg) / 2, (o.depth - 2 * lg) / 2);
   const line = new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: .25 });
   const piece = (u0, u1, t0, t1, z0, z1, color, rough) => {
     const g = new THREE.BoxGeometry((u1 - u0) * S, (z1 - z0) * S, (t1 - t0) * S);
     const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: rough }));
+    if (surface) applyCabinetTexture(m, surface, [0, 1, 2, 3, 4, 5], color);
     const u = (u0 + u1) / 2, t = (t0 + t1) / 2;
     m.position.copy(P(w.a[0] + w.dx * u - w.nx * t, w.a[1] + w.dy * u - w.ny * t, (z0 + z1) / 2));
     m.rotation.y = Math.atan2(w.dy, w.dx);
@@ -1748,8 +1843,11 @@ function placeTable(o, w, picked) {
   const u0 = o.position, u1 = o.position + o.width, t0 = o.gap, t1 = o.gap + o.depth;
   const z0 = o.elevation, z1 = o.elevation + o.height;
   piece(u0, u1, t0, t1, z1 - th, z1, o.kitchen === true ? palOf(o).worktop : o.color, .3);
-  [[u0 + ins, t0 + ins], [u1 - ins - lg, t0 + ins], [u0 + ins, t1 - ins - lg], [u1 - ins - lg, t1 - ins - lg]]
-    .forEach(([u, t]) => piece(u, u + lg, t, t + lg, z0, z1 - th, o.color, .4));
+  if (o.end_panel) piece(u0, u1, t1 - Math.min(th, o.depth / 2), t1, z0, z1 - th, o.color, .4);
+  for (const u of [u0 + ins, u1 - ins - lg]) {
+    for (const t of o.end_panel ? [t0 + ins] : [t0 + ins, t1 - ins - lg])
+      piece(u, u + lg, t, t + lg, z0, z1 - th, o.color, .4);
+  }
   if (picked) selectionBox(o, w);
 }
 // ---------- objects drawn in a local frame: x = to the right of someone facing the wall, y = up, z = into the room ----------
@@ -1995,10 +2093,27 @@ R.lights.forEach(l => {
 // width = diameter, height = the trim's visible thickness, elevation = its underside. The spot is on in the «Вечер» mode only.
 function placeLight(o, w, picked) {
   const g = localFrame(o, w), d = Math.max(2, o.width), h = Math.max(.3, o.height);
-  const trim = new THREE.Mesh(new THREE.CylinderGeometry(d / 2 * S, d / 2 * S, h * S, 40), new THREE.MeshStandardMaterial({ color: 0xf7f7f5, roughness: .4 }));
+  const brass = o.pendant === 'brass';
+  const housing = new THREE.MeshStandardMaterial(o.pendant
+    ? { color: brass ? 0xd7ac68 : 0x20201f, metalness: brass ? .83 : .32, roughness: brass ? .26 : .35 }
+    : { color: 0xf7f7f5, roughness: .4 });
+  const trim = new THREE.Mesh(new THREE.CylinderGeometry(d / 2 * S, d / 2 * S, h * S, 48), housing);
+  if (o.pendant) {
+    const black = new THREE.MeshStandardMaterial({color: 0x171613, roughness: .48});
+    const cylinder = (radius, bottom, top) => {
+      if (top <= bottom) return;
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(radius * S, radius * S, (top - bottom) * S, 32), black);
+      m.position.y = (top + bottom) * S / 2;
+      m.userData.id = o.id; g.add(m); pickables.push(m);
+    };
+    const ceiling = H - o.elevation;
+    cylinder(.65, h, h + 1.2);
+    cylinder(.16, h + 1.2, ceiling - 2.3);
+    cylinder(4.5, ceiling - 2.3, ceiling);
+  }
   trim.position.y = h / 2 * S; trim.receiveShadow = true; trim.userData.id = o.id; g.add(trim); pickables.push(trim);
   const lensMat = new THREE.MeshStandardMaterial({ color: 0xf4f2ec, roughness: .35, emissive: 0xffffff, emissiveIntensity: 0 });
-  const lens = new THREE.Mesh(new THREE.CircleGeometry(d * .36 * S, 40), lensMat);
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(d * (o.pendant ? .46 : .36) * S, 48), lensMat);
   lens.rotation.x = Math.PI / 2; lens.position.y = -.05 * S; lens.userData.id = o.id; g.add(lens); pickables.push(lens);   // faces down
   // the beam angle of a datasheet is where the light falls to half: the cone is cut a bit wider, its edge soft
   const half = THREE.MathUtils.degToRad(clamp(o.beam ?? 60, 10, 150) / 2);
@@ -2020,7 +2135,7 @@ function placeLight(o, w, picked) {
     shadow.camera.near = wide ? .05 : .03;
     shadow.camera.far = wide ? Math.max(4, H * S + 1) : 8;
   }
-  spot.userData = { kelvin: o.kelvin ?? 3000, lens: lensMat, flux: o.lumens ?? 600 };
+  spot.userData = { fixture: o.id, kelvin: o.kelvin ?? 3000, lens: lensMat, flux: o.lumens ?? 600, glow: o.pendant ? 12 : 3 };
   g.add(spot, spot.target); lamps.push(spot);
   if (picked) selectionBox(o, w);
 }
@@ -2048,7 +2163,7 @@ function placeBulb(o, w, picked) {
     bulb.castShadow = true; bulb.shadow.mapSize.set(1024, 1024); bulb.shadow.bias = -.0002; bulb.shadow.normalBias = .005;
     bulb.shadow.camera.near = .02; bulb.shadow.camera.far = 8;
   }
-  bulb.userData = { kelvin: o.kelvin ?? 2700, lens: glassMat, glow: 6, flux: o.lumens ?? 806 };
+  bulb.userData = { fixture: o.id, kelvin: o.kelvin ?? 2700, lens: glassMat, glow: 6, flux: o.lumens ?? 806 };
   g.add(bulb); lamps.push(bulb);
   if (picked) selectionBox(o, w);
 }
@@ -2066,7 +2181,7 @@ function placeStrip(o, w, picked) {
   lens.rotation.x = Math.PI / 2; lens.position.y = -.05 * S; lens.userData.id = o.id; g.add(lens); pickables.push(lens);   // faces down
   const strip = new THREE.RectAreaLight(0xffffff, (o.lumens_m ?? 500) / (dw * S * Math.PI) * LUX, o.width * S, dw * S);
   strip.position.y = -.1 * S; strip.rotateX(-Math.PI / 2);                // width along the wall, shining down
-  strip.userData = { kelvin: o.kelvin ?? 3000, lens: lensMat, flux: (o.lumens_m ?? 500) * o.width / 100 };
+  strip.userData = { fixture: o.id, kelvin: o.kelvin ?? 3000, lens: lensMat, flux: (o.lumens_m ?? 500) * o.width / 100 };
   g.add(strip); lamps.push(strip);
   if (picked) selectionBox(o, w);
 }
@@ -2147,9 +2262,9 @@ function applyMode() {
   });
   lamps.forEach(s => {
     const col = lightColor(s.userData.kelvin, wb);
-    s.visible = m.lamps; s.color.copy(col);
-    s.userData.lens.emissive.copy(col); s.userData.lens.emissiveIntensity = m.lamps ? s.userData.glow || 3 : 0;
-    if (m.lamps) add(s.userData.flux, col, s.isPointLight ? .5 : .35);
+    s.visible = lampOn(byId(s.userData.fixture)); s.color.copy(col);
+    s.userData.lens.emissive.copy(col); s.userData.lens.emissiveIntensity = s.visible ? s.userData.glow || 3 : 0;
+    if (s.visible) add(s.userData.flux, col, s.isPointLight ? .5 : .35);
   });
   // all the bounces (integrating sphere): E = bounced flux / (room surface x (1 - rho)); its colour = the sources' weighted by flux
   const Eind = rho > 0 ? bounced / (roomArea() * (1 - rho)) : 0;
@@ -2315,7 +2430,12 @@ btn('bpersp').onclick = () => setProj(false);
 btn('bortho').onclick = () => setProj(true);
 btn('blabels').addEventListener('sl-change', e => { document.body.classList.toggle('hide-labels', !e.target.checked); saveUi(); });
 btn('bao').addEventListener('sl-change', e => { ao = e.target.checked; saveUi(); });
-document.querySelectorAll('[data-light]').forEach(b => b.onclick = () => { lightMode = b.dataset.light; applyMode(); saveUi(); });
+document.querySelectorAll('[data-light]').forEach(b => b.onclick = () => {
+  if (lightMode === b.dataset.light) return;
+  lightMode = b.dataset.light;
+  lampOverrides.clear();
+  applyMode(); renderTree(); saveUi();
+});
 btn('rcut').value = cutDeg; btn('vcut').textContent = cutDeg + '°';
 btn('rcut').addEventListener('sl-input', e => { cutDeg = +e.target.value; btn('vcut').textContent = cutDeg + '°'; saveUi(); });   // updateWalls runs every frame
 // field of view: slider in degrees, with the 35 mm-equivalent focal length next to it (frame 36 x 24 mm: f = 12 / tan(fov / 2))
@@ -2390,6 +2510,25 @@ const nodeOf = new Map();                                      // collapsible no
 const live = [];                                               // refreshers of the buttons on the folders / rooms
 let treeBuilt = false;
 const tbtn = fn => { const b = el('sl-icon-button', 'tb'); b.onclick = e => { e.stopPropagation(); fn(); }; return b; };   // eye / scissors inside a row
+function addLampButton(t, it) {
+  const members = lampMembers(it);
+  if (!members.length) return;
+  const b = tbtn(() => toggleLamps(members));
+  b.classList.add('lamp-power');
+  t.append(b);
+  live.push(() => {
+    const visible = members.filter(o => !hid.has(o.id));
+    const n = visible.filter(lampOn).length;
+    const allOn = n > 0 && n === visible.length;
+    b.disabled = !visible.length;
+    b.name = n ? 'lightbulb-fill' : 'lightbulb';
+    b.classList.toggle('lit', n > 0);
+    b.title = b.disabled ? 'Сначала покажите светильник' :
+      (allOn ? 'Выключить свет' : 'Включить свет') + ' до смены режима';
+    b.label = it.label + ' — ' + b.title;
+    b.setAttribute('aria-pressed', n && !allOn ? 'mixed' : String(allOn));
+  });
+}
 function buildTree() {
   treeBuilt = true;
   const node = (key, title, count, parent) => {                // a collapsible node, its state remembered in `collapsed`
@@ -2401,6 +2540,7 @@ function buildTree() {
   const row = (it, fixed, parent, room) => {
     const t = el('sl-tree-item'), sw = el('i', 'sw'), r = { t, sw, it, room };
     t.dataset.id = it.id; t.append(sw, el('span', 'nm', it.label));
+    addLampButton(t, it);
     if (wallRow(it.id) || hasCutaway(it)) { r.cut = tbtn(() => setSolid([it.id], !solid.has(it.id))); t.append(r.cut); }
     if (!wallRow(it.id) && !fixed) { r.eye = tbtn(() => setHidden([it.id], !hid.has(it.id))); t.append(r.eye); }
     parent.append(t); rowOf.set(it.id, r);
@@ -2435,6 +2575,7 @@ function buildTree() {
       if (!isGroup(o)) return row(o, false, parent, room);
       const ids = leaves(o).map(x => x.id), g = node(room.id + '/' + o.id, o.label, ids.length, parent);
       g.dataset.id = o.id; rowOf.set(o.id, { t: g, it: o, room });
+      addLampButton(g, o);
       const off = () => ids.length > 0 && ids.every(id => hid.has(id)), b = tbtn(() => setHidden(ids, !off()));
       live.push(() => setEye(b, off())); g.append(b);
       kids(o.id).forEach(c => addObj(g, c));
@@ -2452,6 +2593,7 @@ function updateTree() {
   });
   nodeOf.forEach(n => { if (!n.dataset.id) n.selected = false; });
   live.forEach(f => f());
+  syncLampSwitch();
   setOn(btn('bapt'), !aptIds.every(id => hid.has(id)));
 }
 function renderTree() { if (!treeBuilt) buildTree(); updateTree(); }
@@ -2477,7 +2619,7 @@ const sections = it => it.kind ? [
   ['Размер', [['width', 'Ширина'], ['height', 'Высота'], ...(it.kind === 'window' ? [['sill', 'Подоконник от пола']] : [])]],
   ...(it.kind === 'window' && it.mullion != null ? [['Импост', [['mullion', `От края окна у угла ${it.wall.split('-')[0]}`]]]] : []),
 ] : isGroup(it) ? [
-  ['Задано для вложенных объектов', Object.keys(it.def).filter(k => !PAL.some(([c]) => c === k)).map(k => [k, LABELS[k] || it.params[k]?.label || k])],
+  ['Задано для вложенных объектов', Object.keys(it.def).filter(k => !FRONT_FIELDS.includes(k) && !PAL.some(([c]) => c === k)).map(k => [k, LABELS[k] || it.params[k]?.label || k])],
 ] : it.type === 'sun' ? [
   ['Солнце (режим «Солнце»)', [['illuminance', 'Освещённость прямыми лучами'], ['kelvin', 'Цветовая температура'],
     ['altitude', 'Высота над горизонтом'], ['azimuth', 'Сбоку от окна (− / + к углам стены)']]],
@@ -2489,15 +2631,15 @@ const sections = it => it.kind ? [
 ] : it.type === 'bulb' ? [
   ['Положение', [['position', `Вдоль стены, от угла ${it.wall.split('-')[0]}`], ['gap', 'От стены, вглубь комнаты'], ['elevation', 'Низ лампочки от пола']]],
   ['Размер', [['width', 'Диаметр колбы'], ['height', 'Высота лампочки']]],
-  ['Свет (горит в режиме «Вечер»)', [['lumens', 'Световой поток'], ['kelvin', 'Цветовая температура']]],
+  ['Параметры света', [['lumens', 'Световой поток'], ['kelvin', 'Цветовая температура']]],
 ] : it.type === 'strip' ? [
   ['Положение', [['position', `Вдоль стены, от угла ${it.wall.split('-')[0]}`], ['gap', 'От стены, вглубь комнаты'], ['elevation', 'Низ профиля от пола']]],
   ['Размер', [['width', 'Длина'], ['depth', 'Ширина профиля'], ['height', 'Высота профиля']]],
-  ['Свет (горит в режиме «Вечер»)', [['lumens_m', 'Световой поток на метр'], ['kelvin', 'Цветовая температура']]],
+  ['Параметры света', [['lumens_m', 'Световой поток на метр'], ['kelvin', 'Цветовая температура']]],
 ] : it.type === 'light' ? [
   ['Положение', [['position', `Вдоль стены, от угла ${it.wall.split('-')[0]}`], ['gap', 'От стены, вглубь комнаты'], ['elevation', 'Низ светильника от пола']]],
-  ['Размер', [['width', 'Диаметр'], ['height', 'Высота рамки']]],
-  ['Свет (горит в режиме «Вечер»)', [['lumens', 'Световой поток'], ['kelvin', 'Цветовая температура'], ['beam', 'Угол луча']]],
+  ['Размер', [['width', 'Диаметр'], ['height', it.pendant ? 'Высота плафона' : 'Высота рамки']]],
+  ['Параметры света', [['lumens', 'Световой поток'], ['kelvin', 'Цветовая температура'], ['beam', 'Угол луча']]],
 ] : [
   ['Положение', [['position', `Вдоль стены, от угла ${it.wall.split('-')[0]}`], ['gap', 'От стены, вглубь комнаты'], ['elevation', 'Высота от пола'], ['rotation', 'Поворот (по часовой, сверху)']]],
   ['Размер', it.type === 'slats' ? [['width', 'Длина перегородки'], ['depth', 'Толщина рейки'], ['height', 'Высота']]
@@ -2507,7 +2649,7 @@ const sections = it => it.kind ? [
   ...(it.type === 'tv' ? [['Телевизор', [['panel', 'Толщина панели'], ['stand', 'Высота подставки под панелью']]]] : []),
   ...(it.type === 'slats' ? [['Рейки', [['rails', 'Количество'], ['rail_width', 'Ширина рейки']]]] : []),
   ...(it.type === 'shelf' ? [['Полки', [['shelves', 'Количество полок'], ['board', 'Толщина щита'], ['plinth', 'Цоколь']]],
-    ['Подсветка полок (горит в режиме «Вечер»)', [['lumens_m', 'Световой поток на метр (0 — нет)'], ['kelvin', 'Цветовая температура']]]] : []),
+    ['Подсветка полок', [['lumens_m', 'Световой поток на метр (0 — нет)'], ['kelvin', 'Цветовая температура']]]] : []),
   ...(it.type === 'portal' ? [['Рейки', [['rails', 'Количество'], ['rail_width', 'Ширина рейки (в глубину)'], ['rail_thickness', 'Толщина рейки']]]] : []),
 ];
 
@@ -2519,6 +2661,15 @@ const ENV_HINT = {
   bounce: 'Свет, отражённый стенами, полом и потолком (не прямой). Считается из всего светового потока, попавшего в комнату: '
     + 'солнечное пятно на полу заливает светом всю комнату. Светлые стены и потолок — 60–70 %, тёмный пол и мебель снижают до 40–50 %.',
 };
+function syncLampSwitch() {
+  const control = btn('lamp-switch');
+  if (!control) return;
+  const visible = control.members.filter(o => !hid.has(o.id));
+  control.disabled = !visible.length;
+  control.checked = visible.length > 0 && visible.every(lampOn);
+  control.textContent = control.disabled ? 'Светильник скрыт' :
+    (visible.length > 1 ? 'Вся группа' : 'Свет') + ' до смены режима';
+}
 function renderEditor() {
   const wr = wallRow(sel), it = wr || byId(sel);
   btn('editor').hidden = !it; btn('empty').hidden = !!it;
@@ -2539,6 +2690,14 @@ function renderEditor() {
   btn('esub').textContent = sceneLights.includes(it) ? 'Освещение сцены'
     : `${roomById(it.room).name} · ${it.wall ? 'стена ' + it.wall : ENV.includes(it.type) ? 'источник света' : 'группа'}`;
   inputs = {}; cinputs = {}; btn('fields').replaceChildren();
+  const members = lampMembers(it);
+  if (members.length) {
+    const power = el('sl-switch');
+    power.id = 'lamp-switch'; power.size = 'small'; power.members = members;
+    power.addEventListener('sl-change', () => toggleLamps(members));
+    btn('fields').append(power);
+    syncLampSwitch();
+  }
   if (it.variants) {
     const select = el('sl-select');
     select.size = 'small';
@@ -2616,7 +2775,6 @@ function renderEditor() {
     sw.addEventListener('sl-change', () => { record(it.id + '.' + k); it.def[k] = sw.checked; resolveAll(); saveEdits(); build(); refresh(); });
     btn('fields').append(sw);
   };
-  if (it.type === 'shelf') toggle('led', 'Подсветка полок включена');   // keeps its lumens and kelvin
   if (castsShadow(it)) toggle('shadow', isGroup(it) ? 'Тени от всех ламп группы' : 'Отбрасывает тени');
   if (hasColor(it)) {                                                 // the one main colour of a simple object
     const inp = picker(it.color || models[it.model]?.base || '#c9b8a6', 'Основной цвет', v => {
@@ -2633,9 +2791,40 @@ function renderEditor() {
     }
   }
   if (hasPalette(it)) {
+    const kitchen = it.type === 'kitchen';
+    const change = (key, value) => {
+      record(it.id + '.' + key);
+      it.def[key] = it[key] = value;
+      saveEdits(); build(); renderTree(); refresh();
+    };
+    if (kitchen) {
+      for (const [label, key, color] of [
+        ['Фасады кухни', 'facade_material', 'facade'],
+        ['Колонна холодильника и антресоль', 'fridge_material', 'fridge_facade'],
+      ]) {
+        const row = el('div', 'ocol');
+        const menu = Object.assign(el('sl-select'), { size: 'small', hoist: true });
+        menu.style.flex = '1';
+        menu.setAttribute('aria-label', label);
+        for (const [value, name] of [['matte', 'Матовая эмаль'], ['satin', 'Сатин'], ['oak', 'Светлый дуб']]) {
+          if (value === 'oak' && !R.cabinet_materials?.['bathroom-oak']) continue;
+          const option = el('sl-option', '', name);
+          option.setAttribute('value', value);
+          menu.append(option);
+        }
+        menu.setAttribute('value', it[key]);
+        menu.addEventListener('sl-change', () => change(key, menu.value));
+        cinputs[key] = menu;
+        cinputs[color] = picker(it[color], label, v => change(color, v));
+        row.append(cinputs[color], menu);
+        btn('fields').append(el('div', 'stitle', label), row);
+      }
+    }
     const g = el('div', 'kcol');
+    if (kitchen) g.style.gridTemplateColumns = '1fr 1fr';
     PAL.forEach(([k, label]) => {
-      const inp = picker(it[k], label, v => { record(it.id + '.' + k); it.def[k] = it[k] = v; saveEdits(); build(); renderTree(); refresh(); });
+      if (kitchen && k === 'facade') return;
+      const inp = picker(it[k], label, v => change(k, v));
       cinputs[k] = inp;
       const l = el('label'); l.append(inp, el('span', '', label)); g.append(l);
     });
@@ -2697,7 +2886,7 @@ function refresh() {
       if (num !== document.activeElement) num.value = r1(it[k]);
       num.classList.toggle('mod', diff(k));
     });
-    PAL.forEach(([k]) => { if (cinputs[k]) { cinputs[k].value = it[k]; cinputs[k].classList.toggle('mod', diff(k)); } });
+    [...PAL.map(([k]) => k), ...FRONT_FIELDS].forEach(k => { if (cinputs[k]) { cinputs[k].value = it[k]; cinputs[k].classList.toggle('mod', diff(k)); } });
     if (cinputs.inner) { cinputs.inner.value = it.inner; cinputs.inner.classList.toggle('mod', diff('inner')); }
     if (cinputs.color) { cinputs.color.value = it.color || models[it.model]?.base || '#c9b8a6'; cinputs.color.classList.toggle('mod', diff('color')); }
     btn('eundo').hidden = !Object.keys({ ...inputs, ...cinputs }).some(diff);

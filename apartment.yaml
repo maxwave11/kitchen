@@ -5,7 +5,15 @@ total_area_m2: 56.48
 living_area_m2: 23.20      # both bedrooms
 
 cabinet_materials:
+  sand-limestone:
+    tintable: true
+    base_color: "#c5b19a"
+    image: assets/textures/sand-limestone.jpg
+    width: 200
+    height: 66
+    roughness: 0.78
   bathroom-oak:
+    base_color: "#b59c7d"
     image: assets/textures/bathroom-oak.jpg  # from sources/wood.png, grain runs vertically
     width: 100
     height: 160

@@ -240,6 +240,8 @@ def make_object(o, wall_ids, embed_model, where):
     if o.get("finish") is not None and o.get("finish") not in FINISHES:
         sys.stderr.write(f"{where}[{o['id']}]: finish {o.get('finish')!r} unknown ({', '.join(FINISHES)}), ignored\n")
     out.update({k: raw(o.get(k)) for k in LIGHT if o.get(k) is not None})
+    if kind == "light" and o.get("pendant") in ("brass", "black"):
+        out["pendant"] = o["pendant"]
     if o.get("model") and isinstance(o.get("smooth_angle"), (int, float)) and not isinstance(o["smooth_angle"], bool):
         angle = o["smooth_angle"]
         if 1 <= angle <= 180:
@@ -259,8 +261,21 @@ def make_object(o, wall_ids, embed_model, where):
         out["window"] = str(o["window"])
     if kind == "kitchen":
         out.update({k: str(o.get(k) or COLORS["other"]) for k in ("facade", "carcass", "worktop")})
+        out["fridge_facade"] = o.get("fridge_facade", out["facade"])
+        for field in ("facade_material", "fridge_material"):
+            out[field] = o.get(field, "satin")
+            if out[field] not in ("matte", "satin", "oak"):
+                sys.exit(f"{where}: unknown {field} {out[field]!r}")
     elif kind == "group":
         out.update({k: str(o[k]) for k in ("facade", "carcass", "worktop") if o.get(k)})
+    if o.get("facade_group") == "fridge":
+        out["facade_group"] = "fridge"
+    if "fronts" in o:
+        for column in o["fronts"]:
+            for value in [column.get("end", 0), *column.get("splits", [])]:
+                if type(value) not in (int, float) and not (isinstance(value, str) and value in params):
+                    sys.exit(f"{where}[{o['id']}]: unknown front dimension {value!r}")
+        out["fronts"] = o["fronts"]
     if o.get("palette_role") in ("carcass", "worktop"):
         out["palette_role"] = o["palette_role"]
     if kind == "portal":
@@ -274,6 +289,8 @@ def make_object(o, wall_ids, embed_model, where):
                     "led": o.get("led") is not False})
     elif kind == "table":
         out.update({"top": raw(o.get("top"), 4), "leg": raw(o.get("leg"), 5)})
+        if o.get("end_panel"):
+            out["end_panel"] = True
     elif kind == "tv":
         out.update({"panel": raw(o.get("panel"), 4.6), "stand": raw(o.get("stand"), 4)})
     elif kind == "radiator":
