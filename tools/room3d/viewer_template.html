@@ -1847,8 +1847,30 @@ function shelfBoardGeometry(width, depth, thickness, radius, surface) {
   return geo;
 }
 
+// A single right-hinged glass door covers the top compartments. Keep its face flush.
+function shelfDoor(g, o, bottom, top, depth, thickness) {
+  const width = o.width - .4, height = top - bottom - .4;
+  if (width <= 0 || height <= 0) return;
+  const rim = Math.min(1.5, width / 4, height / 4);
+  const hinge = new THREE.Group();
+  hinge.position.set(width / 2 * S, (bottom + top) / 2 * S, (depth / 2 + thickness) * S);
+  hinge.rotation.y = o.doors_open ? Math.PI / 2 : 0;
+  g.add(hinge);
+  const metal = new THREE.MeshStandardMaterial({color: 0x171717, metalness: .55, roughness: .38});
+  for (const side of [-1, 1]) {
+    lbox(hinge, o, rim, height, thickness, (-width + side * (width - rim)) / 2, 0, -thickness / 2, metal);
+    lbox(hinge, o, width - 2 * rim, rim, thickness, -width / 2, side * (height - rim) / 2, -thickness / 2, metal);
+  }
+  const glass = new THREE.MeshPhysicalMaterial({color: 0xc1d4da, transparent: true, opacity: .19,
+    roughness: .05, envMapIntensity: 1.5, depthWrite: false});
+  const pane = lbox(hinge, o, width - 2 * rim, height - 2 * rim, .4, -width / 2, 0, -thickness / 2, glass);
+  pane.castShadow = false;
+}
+
 function placeShelf(o, w, picked) {
-  const g = localFrame(o, w), W = o.width, D = o.depth, Hh = o.height;
+  const doorDepth = o.glazed_rows ? Math.min(1.8, o.depth / 4) : 0;
+  const W = o.width, D = o.depth - doorDepth, Hh = o.height;
+  const g = localFrame({ ...o, depth: D }, w);
   const b = clamp(o.board ?? 1.8, .5, Math.min(W / 3, Hh / 4, D / 2)), back = Math.min(.8, b);
   const pl = clamp(o.plinth ?? 0, 0, Hh / 2), E = .2;
   const car = new THREE.MeshStandardMaterial({ color: o.color, roughness: .5 });
@@ -1893,6 +1915,10 @@ function placeShelf(o, w, picked) {
     const tint = mesh.material === car ? o.color : o.inner;
     if (mesh.geometry === rounded) mesh.material = cabinetMaterial(surface, tint);
     else applyCabinetTexture(mesh, surface, [0, 1, 2, 3, 4, 5], tint);
+  }
+  if (doorDepth) {
+    const first = Math.max(0, under.length - o.glazed_rows);
+    shelfDoor(g, o, first ? under[first - 1] : pl, Hh, D, doorDepth);
   }
   if (o.decor) {
     const scale = o.decor === 'books-pottery'
@@ -2888,7 +2914,7 @@ function renderEditor() {
     btn('fields').append(select);
   }
   if (swingCabinet(it)) {
-    const checkbox = el('sl-checkbox', '', 'Открыть дверцы');
+    const checkbox = el('sl-checkbox', '', it.glazed_rows ? 'Открыть стеклянную дверцу' : 'Открыть дверцы');
     checkbox.size = 'small';
     checkbox.checked = it.doors_open;
     checkbox.addEventListener('sl-change', () => {

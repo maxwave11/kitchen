@@ -538,20 +538,18 @@ objects:
       oak: {label: "Светлый дуб", surface_material: bathroom-oak}
       plain: {label: "Однотонный"}
   - id: bar-shelf
-    label: "Верхние полки над столом"
+    label: "Витрина над столом · открытая нижняя полка"
     parent: bar-set
     type: shelf
-    decor: books-pottery
+    glazed_rows: 2
+    doors_open: false
     lumens_m: 130
     kelvin: 2800
     top_cover: bar-canopy
-    params:
-      corner_radius: {value: 10, label: "Радиус скругления полок"}
-      left_depth: {value: 7, label: "Глубина боковины у окна"}
     wall: C-D
     position: "=bar-canopy.position"
     gap: "=bar-canopy.gap"
-    width: "=bar-canopy.width"
+    width: 27.5
     depth: "=n-upper.depth"
     elevation: 158.5
     height: "=bar-canopy.elevation - elevation"
@@ -995,6 +993,7 @@ furniture: []
 accessories: []
 
 notes: |
+  2026-12-18: One black-framed clear door over the two upper compartments of bar-shelf, open bottom niche.
   2026-12-18: Align the microwave face and cabinet bottom with e-upper (160 cm). No exposed shelf below the appliance.
   2026-12-18: Microwave cabinet follows upper.depth (35 cm). Compact placeholder only, appliance not selected.
     Original Electrolux ME3BP (59.5 x 44.1 x 38.9 cm) is too deep. Check niche and ventilation for final model.
