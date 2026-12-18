@@ -231,6 +231,7 @@ objects:
     label: "Нижние шкафы (C-D)"
     params:
       toe: "=lower.toe"
+      worktop_width: "=bar.position - position"
       oven_center: "=oven.position - position + oven.width / 2"
       oven_start: "=oven_center - 30"
       oven_end: "=oven_center + 30"
@@ -243,9 +244,64 @@ objects:
     parent: lower
     wall: C-D
     position: 60
-    width: 130
+    width: "=sofa-shelf.gap - position"
     color: "#d8cfc4"
     kitchen: true
+  # The cabinet ends 2 cm inside the oak top. The end shelves face west, towards the sofa.
+  - id: bar-base
+    label: "Шкаф под столом"
+    type: group
+    parent: lower
+    top: 0
+    params:
+      end_offset: "=bar.position + bar.width - 2"
+      face: 1.8
+  - id: sofa-shelf
+    label: "Полки со стороны дивана"
+    type: shelf
+    parent: bar-base
+    top_cover: bar
+    wall: B-C
+    position: "=306.1 - n-base.gap - width"
+    width: "=n-base.depth + 0.1 - bar-base.face"
+    gap: "=bar-base.end_offset - depth"
+    depth: 25
+    params:
+      max_depth: "=bar-base.end_offset - bar.position - 20"
+    elevation: "=n-base.elevation + lower.toe"
+    height: "=bar.elevation + bar.height - bar.top - elevation"
+    shelves: 2
+    board: 1.8
+    plinth: 0
+    color: "#cda579"
+    inner: "#cda579"
+    lumens_m: 0
+    kelvin: 3000
+    variant: oak
+    variants:
+      oak: {label: "Светлый дуб", surface_material: bathroom-oak}
+      plain: {label: "Однотонный"}
+  - id: bar-blind
+    label: "Глухая белая панель"
+    parent: bar-base
+    wall: C-D
+    position: "=sofa-shelf.gap + 0.2"
+    width: "=sofa-shelf.depth - 0.2"
+    gap: "=n-base.gap + sofa-shelf.width"
+    depth: "=bar-base.face"
+    elevation: "=sofa-shelf.elevation + 0.2"
+    height: "=sofa-shelf.height - 0.4"
+    color: "#faf9f6"
+  - id: bar-toe
+    label: "Цоколь под полками"
+    parent: bar-base
+    wall: C-D
+    position: "=sofa-shelf.gap"
+    width: "=sofa-shelf.depth - 4"
+    gap: "=n-base.gap"
+    depth: "=n-base.depth - 6"
+    height: "=lower.toe"
+    color: "#42372d"
   # Second wall cabinet (Maxim, 2026-11-08): along C-D over the hob, from the corner (behind e-upper)
   # to the end of the n-base run; its bottom line follows e-upper.
   - id: n-upper
@@ -366,7 +422,7 @@ objects:
     parent: kitchen
     wall: C-D
     position: "=splash-e.depth"
-    width: "=n-base.position + n-base.width - position"
+    width: 168.5
     depth: "=splash-e.depth"
     elevation: "=splash-e.elevation"
     height: "=n-upper.elevation - elevation"
@@ -384,13 +440,13 @@ objects:
     parent: bar-set
     type: table
     wall: C-D
-    position: "=n-base.position + n-base.width"
+    position: 184.5
     gap: 0
     width: 70
     depth: 176
     height: "=lower.height + lower.top"
     top: 4
-    leg: 1
+    leg: 0
     color: "#cda579"
     end_panel: true
     variant: oak
@@ -403,13 +459,13 @@ objects:
     parent: bar-set
     type: slats
     wall: D-A
-    position: "=bar.gap"
+    position: "=n-base.gap + n-base.depth + 0.1"
     gap: "=536.2 - bar.position - (bar.width + depth) / 2"
-    width: "=bar.depth - bar.top"
+    width: "=bar.gap + bar.depth - bar.top - position"
     depth: 2.4
     elevation: "=bar.elevation"
     height: "=bar.height - bar.top"
-    rails: 43
+    rails: 25
     rail_width: 2.8
     color: "#cda579"
     variant: oak
@@ -863,6 +919,7 @@ accessories: []
 
 notes: |
   2026-12-14: Round only the living-room front corner of each open shelf board.
+  2026-12-18: Adjustable sofa-facing shelves above a recessed plinth. White fixed panel and adjoining door follow shelf depth.
   2026-12-14: Shelf flush with C-D uppers, short window-side return, canopy serves as its top.
   2026-12-14: Oak shelf and canopy for both pendants, botanical print, optional central slats under the table.
   2026-12-14: Two warm pendants above the table, under-cabinet LEDs and a coffee setting.

@@ -626,11 +626,11 @@ const rangeOf = (it, k) => {
   return ({
     position: it.kind ? [0, L - it.width] : [ex.u0 - PAD, ex.u1 + PAD],   // an object: anywhere in (and a bit around) the room; an opening: on its wall
     width: [it.kind ? 10 : 1, it.kind ? L : big], height: [it.kind ? 10 : 1, H - (it.elevation || 0)],
-    sill: [0, H - it.height], elevation: [0, H - it.height], depth: [1, big],
+    sill: [0, H - it.height], elevation: [0, H - it.height], depth: it.max_depth != null ? [5, Math.max(5, it.max_depth)] : [1, big],
     rotation: [0, 359],                                       // degrees clockwise seen from above, about the centre of the box
     gap: [ex.t0 - PAD, ex.t1 + PAD], top: [0, 10],            // gap < 0: sunk into / behind the wall (a niche, a door leaf in the wall)
     rails: [1, 80], rail_width: [.5, (it.type === 'slats' ? it.width : it.depth) / it.rails], rail_thickness: [.5, Math.min(it.width / 2, it.height)],
-    leg: [1, Math.min(it.width, it.depth) / 2],
+    leg: [0, Math.min(it.width, it.depth) / 2],
     corner_radius: [0, Math.max(0, Math.min(it.width - it.board, it.depth - it.left_depth))],
     shelves: [0, 30], board: [.5, 5], plinth: [0, 30],
     mullion: [10, it.width - 10], doors: [it.kitchen ? 1 : 0, 12], panel: [.5, it.depth], stand: [0, it.height - 10],
@@ -1185,7 +1185,11 @@ function build() {
     if (o.wall_tile && room.wall_tile && body?.geometry?.type === 'BoxGeometry') {
       applyBoxWallTiles(body, o, w, room.wall_tile);
     }
-    if (o.top) box(o.depth + 2, o.elevation + o.height, o.top, pal.worktop, .3);   // countertop, 2 cm front overhang
+    if (o.top && o.worktop_width != null) {
+      // The adjacent table supplies the rest of the work surface.
+      pieces({x0: 0, x1: clamp(o.worktop_width, 0, o.width), t0: 0, t1: o.depth + 2,
+              z0: o.elevation + o.height, z1: o.elevation + o.height + o.top}, pal.worktop, .3);
+    } else if (o.top) box(o.depth + 2, o.elevation + o.height, o.top, pal.worktop, .3);   // countertop, 2 cm front overhang
     if (o.kitchen === true) {                        // kitchen: panel = a plain board in the carcass colour, no front
       // front panel (1.8 cm), 2 mm smaller than the body all round, so a thin carcass edge shows, 1 mm proud of it.
       // facade_side: front (default, the room side) | start / end (the side facing the wall's first / second corner,
@@ -1949,7 +1953,7 @@ function placeArtwork(o,w) {
 // kitchen: true -> the slab in kitchen_colors.worktop (reads as a continuation of the worktop); legs in `color`.
 function placeTable(o, w, picked) {
   const surface = R.cabinet_materials?.[variantOf(o).surface_material];
-  const th = Math.min(o.top || 4, o.height), lg = Math.min(o.leg || 5, o.width / 2, o.depth / 2);
+  const th = Math.min(o.top || 4, o.height), lg = Math.min(o.leg ?? 5, o.width / 2, o.depth / 2);
   const ins = Math.min(5, (o.width - 2 * lg) / 2, (o.depth - 2 * lg) / 2);
   const line = new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: .25 });
   const piece = (u0, u1, t0, t1, z0, z1, color, rough) => {
@@ -1967,7 +1971,7 @@ function placeTable(o, w, picked) {
   const z0 = o.elevation, z1 = o.elevation + o.height;
   piece(u0, u1, t0, t1, z1 - th, z1, o.kitchen === true ? palOf(o).worktop : o.color, .3);
   if (o.end_panel) piece(u0, u1, t1 - Math.min(th, o.depth / 2), t1, z0, z1 - th, o.color, .4);
-  for (const u of [u0 + ins, u1 - ins - lg]) {
+  if (lg > 0) for (const u of [u0 + ins, u1 - ins - lg]) {
     for (const t of o.end_panel ? [t0 + ins] : [t0 + ins, t1 - ins - lg])
       piece(u, u + lg, t, t + lg, z0, z1 - th, o.color, .4);
   }
