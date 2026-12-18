@@ -490,7 +490,7 @@ const SHADOW_TYPES = ['sun', 'light', 'bulb'];
 const castsShadow = it => SHADOW_TYPES.includes(it.type) || isGroup(it) && OBJECTS.some(o => o.parent === it.id && SHADOW_TYPES.includes(o.type));
 const all = () => [...R.holes, ...OBJECTS];
 const byId = id => all().find(i => i.id === id);
-const swingCabinet = o => typeof o.doors_open === 'boolean' && !o.kitchen && !['drawers', 'stacked'].includes(o.facade_layout);
+const swingCabinet = o => typeof o.doors_open === 'boolean' && !['drawers', 'stacked'].includes(o.facade_layout);
 function followsWallCutaway(o) {
   for (let it = o; it; it = it.parent && byId(it.parent)) {
     if (it.follow_wall_cutaway) return true;
@@ -1145,7 +1145,8 @@ function build() {
       shelf(lowerHeight, lowerShelf > lowerHeight ? depth : cabinetDepth);
       if (lowerShelf > lowerHeight) shelf(lowerShelf);
       const top = height - board;
-      shelf(top);
+      if (!cuts.length) shelf(top); // the worktop supports the sink
+      if (o.blind_end) panel(width - o.blind_end, width - board, cabinetDepth, depth, lowerHeight, height);
       const insideHeight = top - lowerShelf - board;
       const count = Math.min(Math.max(0, Math.round(o.shelves ?? 0)), Math.floor(insideHeight / (board + 2)));
       const clearance = (insideHeight - count * board) / (count + 1);
@@ -1190,7 +1191,7 @@ function build() {
       pieces({x0: 0, x1: clamp(o.worktop_width, 0, o.width), t0: 0, t1: o.depth + 2,
               z0: o.elevation + o.height, z1: o.elevation + o.height + o.top}, pal.worktop, .3);
     } else if (o.top) box(o.depth + 2, o.elevation + o.height, o.top, pal.worktop, .3);   // countertop, 2 cm front overhang
-    if (o.kitchen === true) {                        // kitchen: panel = a plain board in the carcass colour, no front
+    if (o.kitchen === true && !swings) {             // kitchen: panel = a plain board in the carcass colour, no front
       // front panel (1.8 cm), 2 mm smaller than the body all round, so a thin carcass edge shows, 1 mm proud of it.
       // facade_side: front (default, the room side) | start / end (the side facing the wall's first / second corner,
       // e.g. a peninsula whose doors face the kitchen run)
@@ -1247,18 +1248,19 @@ function build() {
       root.add(m); pickables.push(m);
       }
     }
-    if (o.doors >= 1 && !o.kitchen) {
+    if (o.doors >= 1 && (!o.kitchen || swings)) {
       const n = doorCount;
-      const frontHeight = o.height - nicheHeight;
+      const frontBottom = o.kitchen ? Math.max(nicheHeight, o.plinth || 0) : nicheHeight;
+      const frontHeight = o.height - frontBottom;
       const border = Math.min(style.facade_border ?? .2, (o.width - .01) / 2, (frontHeight - .01) / 2);
-      const innerWidth = o.width - 2 * border, innerHeight = frontHeight - 2 * border;
+      const innerWidth = o.width - (o.blind_end || 0) - 2 * border, innerHeight = frontHeight - 2 * border;
       const span = stacked ? innerHeight : innerWidth;
       const gap = Math.min(style.facade_gap ?? .3, span / (2 * n));
       const segment = Math.max(.01, (span - gap * (n - 1)) / n);
       const width = stacked ? innerWidth : segment, height = stacked ? segment : innerHeight;
       const fluted = style.fluted_facade ?? o.fluted_facade;
-      const color = style.facade ?? (o.palette_role ? pal.facade : o.facade || '#f2f0eb');
-      const mat = new THREE.MeshStandardMaterial({ color, roughness: fluted ? .75 : .4 });
+      const color = style.facade ?? (o.kitchen ? pal.facade : o.palette_role ? pal.facade : o.facade || '#f2f0eb');
+      const mat = new THREE.MeshStandardMaterial({ color, roughness: o.kitchen && pal.material === 'matte' ? .88 : fluted ? .75 : .4 });
       const line = fluted ? null : new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: .35 });
       for (let i = 0; i < n; i++) {
         // For two stacked fronts, carve the top of the lower door and the bottom of the upper door.
@@ -1270,7 +1272,7 @@ function build() {
         const offset = border + segment / 2 + i * (segment + gap);
         let u = o.position + (stacked ? o.width / 2 : offset);
         let t = o.gap + o.depth + (insetFront ? -doorThickness / 2 : .9);
-        const z = o.elevation + nicheHeight + (stacked ? offset : frontHeight / 2);
+        const z = o.elevation + frontBottom + (stacked ? offset : frontHeight / 2);
         let angle = Math.atan2(w.dy, w.dx);
         if (swings && o.doors_open) {
           // Pivot on the outer front edge, with the leaf extending into the room.

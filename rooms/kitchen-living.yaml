@@ -143,46 +143,88 @@ objects:
     parent: mezz
     depth: "=upper.depth"
   - id: e-base
-    label: "Нижние шкафы (B-C)"
-    params:
-      blind_end: "=n-base.depth"
-      toe: "=lower.toe"
-      sink_start: "=sink.position - position - 3"
-      sink_center: "=sink.position - position + sink.width / 2"
-    fronts:
-      - {end: sink_start, splits: [40, 71]}
-      - {end: sink_center}
-      - {}
+    label: "Шкаф под СВЧ · две полки"
     parent: lower
     wall: B-C
     position: 141.5
-    width: 165
-    color: "#d8cfc4"
+    width: 60
+    doors: 2
+    doors_open: false
+    shelves: 2
+    plinth: "=lower.toe"
     kitchen: true
+  - id: sink-base
+    label: "Угловая тумба под мойку"
+    parent: lower
+    wall: B-C
+    position: "=e-base.position + e-base.width"
+    width: "=306.1 - position"
+    params:
+      blind_end: "=n-base.depth + 2"
+    doors: 1
+    doors_open: false
+    plinth: "=lower.toe"
+    kitchen: true
+  - id: waste-bin
+    label: "Мусорное ведро под мойкой"
+    parent: lower
+    wall: B-C
+    position: "=sink-base.position + 5"
+    gap: 25
+    elevation: "=lower.toe + 1.6"
+    width: 28
+    depth: 30
+    height: 36
+    top: 0
+    color: "#484847"
+    finish: plastic
+  - id: waste-lid
+    label: "Крышка ведра"
+    parent: lower
+    wall: B-C
+    position: "=waste-bin.position - 0.5"
+    gap: "=waste-bin.gap - 0.5"
+    width: "=waste-bin.width + 1"
+    depth: "=waste-bin.depth + 1"
+    elevation: "=waste-bin.elevation + waste-bin.height"
+    height: 2
+    top: 0
+    color: "#777573"
+    finish: plastic
   - id: sink
     label: "Мойка Hansgrohe C51-F450-01"
     parent: kitchen
     wall: B-C
-    position: 193.5
+    position: "=sink-base.position + (e-base.width - width) / 2"
     gap: 5
     elevation: "=lower.height - 24.5"   # the basin hangs 24.5 cm under the worktop line
     width: 56
     depth: 52
     height: 62.5
     model: assets/models/hansgrohe-c51-f450-01.glb
-    cutout: {in: e-base, width: 53, depth: 49}
+    cutout: {in: sink-base, width: 53, depth: 49}
     finish: chrome
     smooth_angle: 80
+  - id: mw-cabinet
+    label: "Секция СВЧ со шкафом сверху"
+    parent: upper
+    wall: B-C
+    position: "=e-base.position"
+    width: "=e-base.width"
+    depth: "=microwave.depth"
+    gap: "=splash-e.depth"
+    elevation: 145
+    kitchen: true
   - id: e-upper
-    label: "Средний шкаф (B-C)"
-    doors: 3
+    label: "Навесные шкафы над мойкой"
+    doors: 2
     params:
       blind_end: "=n-upper.depth"
     parent: upper
     wall: B-C
-    position: "=fridge.position + fridge.width"
+    position: "=sink-base.position"
     elevation: 160
-    width: "=e-base.position + e-base.width - position"
+    width: "=sink-base.width"
     color: "#e9e6df"
     kitchen: true
   - id: fridge-panel
@@ -280,12 +322,17 @@ objects:
   - id: e-mezz
     label: "Антресоли (B-C)"
     parent: mezz-shallow
-    doors: "=e-upper.doors"
+    fronts:
+      - {end: module}
+      - {end: middle}
+      - {}
     params:
       blind_end: "=n-mezz.depth"
+      module: "=mw-cabinet.width"
+      middle: "=module + (e-upper.width - blind_end) / 2"
     wall: B-C
-    position: "=e-upper.position"
-    width: "=e-upper.width"
+    position: "=mw-cabinet.position"
+    width: "=mw-cabinet.width + e-upper.width"
     kitchen: true
   - id: n-mezz
     label: "Антресоли (C-D)"
@@ -321,13 +368,13 @@ objects:
     color: "#1d1d1d"
     gloss: true                                 # black glass, as the hob and the oven
   - id: microwave
-    hidden_by_default: true
     label: "Микроволновка Electrolux ME3BP"
     parent: upper
-    wall: C-D
-    position: 174.5
-    gap: -1
-    elevation: 123.5
+    wall: B-C
+    position: "=mw-cabinet.position + (mw-cabinet.width - width) / 2"
+    gap: "=mw-cabinet.gap + 1.5"
+    elevation: "=mw-cabinet.elevation + 1.7"
+    cutout: {in: mw-cabinet, width: 60, depth: 44.1, height: 39.1}
     width: 59.5
     depth: 44.1
     height: 38.9
@@ -353,7 +400,7 @@ objects:
     parent: kitchen
     wall: B-C
     position: "=e-base.position"
-    width: "=e-base.width - 0.4"
+    width: "=e-base.width + sink-base.width"
     depth: 1
     elevation: "=lower.height + lower.top"
     height: "=e-upper.elevation - elevation"
@@ -884,6 +931,15 @@ objects:
     height: 0.7         # profile height
     lumens_m: 650
     kelvin: 2800
+  - id: strip-mw
+    label: "Лента под секцией СВЧ"
+    type: strip
+    parent: cabinet-lights
+    wall: B-C
+    position: "=mw-cabinet.position"
+    width: "=mw-cabinet.width"
+    gap: "=mw-cabinet.gap + mw-cabinet.depth - depth - 3"
+    elevation: "=mw-cabinet.elevation - height"
   - id: strip-e
     label: "Лента под шкафом (B-C)"
     type: strip
@@ -921,6 +977,8 @@ furniture: []
 accessories: []
 
 notes: |
+  2026-12-18: B-C, 60 cm microwave bay with two shelves behind doors below the counter.
+    Sink moved 10 cm toward C. Blind corner with one door and provisional bin. Verify plumbing and ME3BP ventilation before fabrication.
   2026-12-18: Replace the cabinet under the peninsula with aligned oak shelves, two seats towards the living room and three pendants.
   2026-12-18: Books and ceramics on the sofa-facing shelves.
   2026-12-18: Adjustable sofa-facing shelves above a recessed plinth. White fixed panel and adjoining door follow shelf depth.
