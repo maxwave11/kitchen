@@ -562,6 +562,30 @@ objects:
     variants:
       oak: {label: "Светлый дуб", surface_material: bathroom-oak}
       plain: {label: "Однотонный"}
+  - id: bar-return
+    label: "Скруглённые полки рядом с витриной"
+    parent: bar-set
+    type: shelf
+    top_cover: bar-canopy
+    params:
+      corner_radius: {value: 10, label: "Радиус скругления полок"}
+      left_depth: {value: 7, label: "Глубина боковины у окна"}
+    wall: C-D
+    position: "=bar-shelf.position + bar-shelf.width"
+    gap: "=bar-shelf.gap"
+    width: "=bar-canopy.position + bar-canopy.width - position"
+    depth: "=bar-shelf.depth"
+    elevation: "=bar-shelf.elevation"
+    height: "=bar-shelf.height"
+    shelves: "=bar-shelf.shelves"
+    board: "=bar-shelf.board"
+    plinth: "=bar-shelf.plinth"
+    color: "#cda579"
+    inner: "#cda579"
+    variant: oak
+    variants:
+      oak: {label: "Светлый дуб", surface_material: bathroom-oak}
+      plain: {label: "Однотонный"}
   - id: leaf-print
     label: "Картина «Листья»"
     type: artwork
@@ -993,6 +1017,7 @@ furniture: []
 accessories: []
 
 notes: |
+  2026-12-18: Open rounded shelves from the display cabinet to the canopy edge, aligned with the cabinet boards.
   2026-12-18: Extend the single glass door over all compartments of bar-shelf.
   2026-12-18: One black-framed clear door over the two upper compartments of bar-shelf, open bottom niche.
   2026-12-18: Align the microwave face and cabinet bottom with e-upper (160 cm). No exposed shelf below the appliance.
