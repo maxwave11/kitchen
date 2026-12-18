@@ -216,7 +216,7 @@ objects:
     position: "=e-base.position"
     width: "=e-base.width"
     gap: "=e-upper.gap"
-    elevation: 145
+    elevation: "=e-upper.elevation"
     kitchen: true
   - id: e-upper
     label: "Навесные шкафы над мойкой"
@@ -377,7 +377,7 @@ objects:
     wall: B-C
     position: "=mw-cabinet.position + (mw-cabinet.width - width) / 2"
     gap: "=mw-cabinet.gap + mw-cabinet.depth - depth + 0.1"
-    elevation: "=mw-cabinet.elevation + 1.7"
+    elevation: "=mw-cabinet.elevation"
     cutout: {in: mw-cabinet, width: 60, depth: 31.7, height: 38.4}
     width: 59.4
     depth: 31.7
@@ -995,6 +995,7 @@ furniture: []
 accessories: []
 
 notes: |
+  2026-12-18: Align the microwave face and cabinet bottom with e-upper (160 cm). No exposed shelf below the appliance.
   2026-12-18: Microwave cabinet follows upper.depth (35 cm). Compact placeholder only, appliance not selected.
     Original Electrolux ME3BP (59.5 x 44.1 x 38.9 cm) is too deep. Check niche and ventilation for final model.
   2026-12-18: Replaced the shelves under the microwave with three drawers, 2:1:1 from bottom to top.
