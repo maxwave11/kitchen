@@ -163,7 +163,7 @@ objects:
     label: "Мойка Hansgrohe C51-F450-01"
     parent: kitchen
     wall: B-C
-    position: 187
+    position: 193.5
     gap: 5
     elevation: "=lower.height - 24.5"   # the basin hangs 24.5 cm under the worktop line
     width: 56
@@ -244,7 +244,7 @@ objects:
     parent: lower
     wall: C-D
     position: 60
-    width: "=bar-canopy.position - position"
+    width: 160
     color: "#d8cfc4"
     kitchen: true
   # Second wall cabinet (Maxim, 2026-11-08): along C-D over the hob, from the corner (behind e-upper)
@@ -367,7 +367,7 @@ objects:
     parent: kitchen
     wall: C-D
     position: "=splash-e.depth"
-    width: 168.5
+    width: 174.5
     depth: "=splash-e.depth"
     elevation: "=splash-e.elevation"
     height: "=n-upper.elevation - elevation"
@@ -388,7 +388,7 @@ objects:
     position: "=bar-canopy.position + bar-canopy.width - width"
     gap: 0
     width: 75
-    depth: 205
+    depth: 180
     height: "=lower.height + lower.top"
     top: "=lower.top"
     leg: 0
@@ -410,8 +410,8 @@ objects:
     wall: B-C
     position: "=306.1 - bar-shelf.gap - width"
     width: "=bar-shelf.depth"
-    gap: "=bar-shelf.position"
-    depth: "=bar-shelf.width"
+    gap: 223.5
+    depth: 25
     elevation: "=bar.elevation"
     height: "=bar.height - bar.top"
     shelves: 1
@@ -488,9 +488,9 @@ objects:
     gap: "=bar-canopy.gap"
     width: "=bar-canopy.width"
     depth: "=n-upper.depth"
-    elevation: "=bar.elevation + bar.height"
+    elevation: 158.5
     height: "=bar-canopy.elevation - elevation"
-    shelves: 3
+    shelves: 2
     board: 2
     plinth: 0
     color: "#cda579"
@@ -505,7 +505,7 @@ objects:
     wall: C-D
     position: "=bar.position + bar.width + 12"
     gap: 0
-    elevation: 104
+    elevation: 143
     width: 62
     depth: 3
     height: 86
@@ -516,7 +516,7 @@ objects:
     parent: bar-set
     wall: C-D
     position: "=bar.position + bar.width + 15 - width / 2"
-    gap: "=bar.gap + bar.depth - bar.top - 89 - depth / 2"
+    gap: 57.5
     width: 50.8
     depth: 50.4
     height: 100
@@ -542,7 +542,7 @@ objects:
     parent: bar-set
     wall: C-D
     position: "=bar.position + 3"
-    gap: "=bar.gap + 40"
+    gap: 6.5
     elevation: "=bar.elevation + bar.height"
     width: 30
     depth: 30
@@ -552,8 +552,8 @@ objects:
     label: "Графитовая чаша"
     parent: bar-set
     wall: C-D
-    position: "=bar.position + 36"
-    gap: "=bar.gap + 43"
+    position: 225
+    gap: 12.5
     elevation: "=bar.elevation + bar.height"
     width: 19
     depth: 19
@@ -603,7 +603,7 @@ objects:
     elevation: "=bar.elevation + bar.height"
     width: 7.5
     depth: 15
-    height: 0.9
+    height: 1
     model: assets/models/phone.glb
     mirror: {face: top}
     rotation: 67
@@ -613,8 +613,8 @@ objects:
   - id: sofa
     label: "Диван couch_015"
     wall: C-D
-    position: 290
-    width: 235.6
+    position: 296
+    width: 230
     depth: 83.5
     height: 50.4
     model: assets/models/couch-015.glb
@@ -924,8 +924,8 @@ notes: |
   2026-12-18: Replace the cabinet under the peninsula with aligned oak shelves, two seats towards the living room and three pendants.
   2026-12-18: Books and ceramics on the sofa-facing shelves.
   2026-12-18: Adjustable sofa-facing shelves above a recessed plinth. White fixed panel and adjoining door follow shelf depth.
-  2026-12-14: Shelf flush with C-D uppers, short window-side return, canopy serves as its top.
   2026-12-14: Round only the living-room front corner of each open shelf board.
+  2026-12-14: Shelf flush with C-D uppers, short window-side return, canopy serves as its top.
   2026-12-14: Oak shelf and canopy for both pendants, botanical print, optional central slats under the table.
   2026-12-14: Two warm pendants above the table, under-cabinet LEDs and a coffee setting.
   2026-12-14: Limestone backsplash on both walls. Oak table with open sides, taller Rio chairs, two place settings and plants.
