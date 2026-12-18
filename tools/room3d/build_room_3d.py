@@ -288,6 +288,8 @@ def make_object(o, wall_ids, embed_model, where):
     elif kind == "slats":
         out.update({"rails": raw(o.get("rails"), 10), "rail_width": raw(o.get("rail_width"), 4)})
     elif kind == "shelf":
+        if o.get("floating"):
+            out["floating"] = True
         if o.get("glazed_rows"):
             rows = o["glazed_rows"]
             out.update(glazed_rows="all" if rows == "all" else int(rows), doors_open=o.get("doors_open") is True)

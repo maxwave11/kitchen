@@ -566,10 +566,10 @@ objects:
     label: "Скруглённые полки рядом с витриной"
     parent: bar-set
     type: shelf
+    floating: true
     top_cover: bar-canopy
     params:
       corner_radius: {value: 10, label: "Радиус скругления полок"}
-      left_depth: {value: 7, label: "Глубина боковины у окна"}
     wall: C-D
     position: "=bar-shelf.position + bar-shelf.width"
     gap: "=bar-shelf.gap"
@@ -580,12 +580,7 @@ objects:
     shelves: "=bar-shelf.shelves"
     board: "=bar-shelf.board"
     plinth: "=bar-shelf.plinth"
-    color: "#cda579"
-    inner: "#cda579"
-    variant: oak
-    variants:
-      oak: {label: "Светлый дуб", surface_material: bathroom-oak}
-      plain: {label: "Однотонный"}
+    color: "#f3f0ea"
   - id: leaf-print
     label: "Картина «Листья»"
     type: artwork
@@ -1017,6 +1012,7 @@ furniture: []
 accessories: []
 
 notes: |
+  2026-12-18: Wall-white floating boards beside the display cabinet, no side or back panels.
   2026-12-18: Open rounded shelves from the display cabinet to the canopy edge, aligned with the cabinet boards.
   2026-12-18: Extend the single glass door over all compartments of bar-shelf.
   2026-12-18: One black-framed clear door over the two upper compartments of bar-shelf, open bottom niche.
