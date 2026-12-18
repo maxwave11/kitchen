@@ -259,6 +259,7 @@ objects:
   - id: sofa-shelf
     label: "Полки со стороны дивана"
     type: shelf
+    decor: books-pottery
     parent: bar-base
     top_cover: bar
     wall: B-C
@@ -918,9 +919,10 @@ furniture: []
 accessories: []
 
 notes: |
-  2026-12-14: Round only the living-room front corner of each open shelf board.
+  2026-12-18: Books and ceramics on the sofa-facing shelves.
   2026-12-18: Adjustable sofa-facing shelves above a recessed plinth. White fixed panel and adjoining door follow shelf depth.
   2026-12-14: Shelf flush with C-D uppers, short window-side return, canopy serves as its top.
+  2026-12-14: Round only the living-room front corner of each open shelf board.
   2026-12-14: Oak shelf and canopy for both pendants, botanical print, optional central slats under the table.
   2026-12-14: Two warm pendants above the table, under-cabinet LEDs and a coffee setting.
   2026-12-14: Limestone backsplash on both walls. Oak table with open sides, taller Rio chairs, two place settings and plants.
