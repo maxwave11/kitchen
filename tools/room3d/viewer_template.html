@@ -1917,7 +1917,7 @@ function placeShelf(o, w, picked) {
     else applyCabinetTexture(mesh, surface, [0, 1, 2, 3, 4, 5], tint);
   }
   if (doorDepth) {
-    const first = Math.max(0, under.length - o.glazed_rows);
+    const first = o.glazed_rows === "all" ? 0 : Math.max(0, under.length - o.glazed_rows);
     shelfDoor(g, o, first ? under[first - 1] : pl, Hh, D, doorDepth);
   }
   if (o.decor) {

@@ -538,10 +538,10 @@ objects:
       oak: {label: "Светлый дуб", surface_material: bathroom-oak}
       plain: {label: "Однотонный"}
   - id: bar-shelf
-    label: "Витрина над столом · открытая нижняя полка"
+    label: "Витрина над столом · стеклянная дверца"
     parent: bar-set
     type: shelf
-    glazed_rows: 2
+    glazed_rows: all
     doors_open: false
     lumens_m: 130
     kelvin: 2800
@@ -993,6 +993,7 @@ furniture: []
 accessories: []
 
 notes: |
+  2026-12-18: Extend the single glass door over all compartments of bar-shelf.
   2026-12-18: One black-framed clear door over the two upper compartments of bar-shelf, open bottom niche.
   2026-12-18: Align the microwave face and cabinet bottom with e-upper (160 cm). No exposed shelf below the appliance.
   2026-12-18: Microwave cabinet follows upper.depth (35 cm). Compact placeholder only, appliance not selected.
