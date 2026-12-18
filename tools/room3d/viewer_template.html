@@ -291,6 +291,8 @@ const PAL = [['facade', 'Фасады'], ['carcass', 'Корпус'], ['worktop'
 const FRONT_FIELDS = ['facade_material', 'fridge_material', 'fridge_facade'];
 const hasPalette = it => isGroup(it) && PAL.every(([key]) => it[key]);
 const variantOf = it => it.variants?.[it.variant] || {};
+const frontRoughness = pal => pal.material === 'matte' ? .88 : .45;
+const frontTexture = pal => pal.material === 'oak' && R.cabinet_materials?.['bathroom-oak'];
 const palOf = o => {
   if (o.palette_role) {
     for (let group = byId(o.parent); group; group = byId(group.parent)) {
@@ -1198,8 +1200,8 @@ function build() {
       // facade_side: front (default, the room side) | start / end (the side facing the wall's first / second corner,
       // e.g. a peninsula whose doors face the kitchen run)
       const side = o.facade_side || 'front', across = side !== 'front';
-      const roughness = pal.material === 'matte' ? .88 : .45;
-      const oak = pal.material === 'oak' && R.cabinet_materials?.['bathroom-oak'];
+      const roughness = frontRoughness(pal);
+      const oak = frontTexture(pal);
       const finishFront = mesh => {
         if (!oak) return;
         applyCabinetTexture(mesh, oak, [0, 1, 2, 3, 4, 5], pal.facade);
@@ -1873,8 +1875,9 @@ function placeShelf(o, w, picked) {
   const g = localFrame({ ...o, depth: D }, w);
   const b = clamp(o.board ?? 1.8, .5, Math.min(W / 3, Hh / 4, D / 2)), back = Math.min(.8, b);
   const pl = clamp(o.plinth ?? 0, 0, Hh / 2), E = .2;
-  const car = new THREE.MeshStandardMaterial({ color: o.color, roughness: .5 });
-  const inn = new THREE.MeshStandardMaterial({ color: o.inner || '#b08b5e', roughness: .6 });
+  const pal = o.kitchen === true ? palOf(o) : null;
+  const car = new THREE.MeshStandardMaterial({ color: pal ? pal.facade : o.color, roughness: pal ? frontRoughness(pal) : .5 });
+  const inn = pal ? car : new THREE.MeshStandardMaterial({ color: o.inner || '#b08b5e', roughness: .6 });
   const covered = o.top_cover && byId(o.top_cover) && !hid.has(o.top_cover);
   const iw = W - 2 * b, z0 = pl + b, z1 = covered ? Hh : Hh - b, ih = Math.max(0, z1 - z0);
   const left = o.floating ? 0 : clamp(o.left_depth ?? D, back, D), open = left < D;
@@ -1884,7 +1887,7 @@ function placeShelf(o, w, picked) {
   if (!o.floating) lbox(g, o, b, Hh, D, (W - b) / 2, Hh / 2, 0, car, edge);
   if (!open) lbox(g, o, b, Hh, D, -(W - b) / 2, Hh / 2, 0, car, edge);
   if (!o.floating && !covered) lbox(g, o, span, b, D, cx, Hh - b / 2, 0, car, edge);
-  const surface = R.cabinet_materials?.[variantOf(o).surface_material];
+  const surface = pal ? frontTexture(pal) : R.cabinet_materials?.[variantOf(o).surface_material];
   const radius = clamp(o.corner_radius ?? 0, 0, Math.min(span, D - left));
   const rounded = radius > 0 && shelfBoardGeometry(span, D, b, radius, surface);
   const board = (y, mat) => {
@@ -1912,7 +1915,7 @@ function placeShelf(o, w, picked) {
     lbox(g, o, iw, step, back, 0, y - step / 2, (back - D) / 2, inn);
   }
   if (surface) for (const mesh of g.children) {
-    const tint = mesh.material === car ? o.color : o.inner;
+    const tint = pal ? pal.facade : mesh.material === car ? o.color : o.inner;
     if (mesh.geometry === rounded) mesh.material = cabinetMaterial(surface, tint);
     else applyCabinetTexture(mesh, surface, [0, 1, 2, 3, 4, 5], tint);
   }

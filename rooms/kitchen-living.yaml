@@ -539,7 +539,8 @@ objects:
       plain: {label: "Однотонный"}
   - id: bar-shelf
     label: "Витрина над столом · стеклянная дверца"
-    parent: bar-set
+    parent: upper
+    kitchen: true
     type: shelf
     glazed_rows: all
     doors_open: false
@@ -556,12 +557,6 @@ objects:
     shelves: 2
     board: 2
     plinth: 0
-    color: "#cda579"
-    inner: "#cda579"
-    variant: oak
-    variants:
-      oak: {label: "Светлый дуб", surface_material: bathroom-oak}
-      plain: {label: "Однотонный"}
   - id: bar-return
     label: "Скруглённые полки рядом с витриной"
     parent: bar-set
@@ -1012,6 +1007,7 @@ furniture: []
 accessories: []
 
 notes: |
+  2026-12-18: Display cabinet sides, back and shelves follow the kitchen front finish. Retain the black-framed glass door.
   2026-12-18: Floating shelf width and depth are independently editable. Keep alignment with the display cabinet.
   2026-12-18: Wall-white floating boards beside the display cabinet, no side or back panels.
   2026-12-18: Open rounded shelves from the display cabinet to the canopy edge, aligned with the cabinet boards.
