@@ -244,65 +244,9 @@ objects:
     parent: lower
     wall: C-D
     position: 60
-    width: "=sofa-shelf.gap - position"
+    width: "=bar-canopy.position - position"
     color: "#d8cfc4"
     kitchen: true
-  # The cabinet ends 2 cm inside the oak top. The end shelves face west, towards the sofa.
-  - id: bar-base
-    label: "Шкаф под столом"
-    type: group
-    parent: lower
-    top: 0
-    params:
-      end_offset: "=bar.position + bar.width - 2"
-      face: 1.8
-  - id: sofa-shelf
-    label: "Полки со стороны дивана"
-    type: shelf
-    decor: books-pottery
-    parent: bar-base
-    top_cover: bar
-    wall: B-C
-    position: "=306.1 - n-base.gap - width"
-    width: "=n-base.depth + 0.1 - bar-base.face"
-    gap: "=bar-base.end_offset - depth"
-    depth: 25
-    params:
-      max_depth: "=bar-base.end_offset - bar.position - 20"
-    elevation: "=n-base.elevation + lower.toe"
-    height: "=bar.elevation + bar.height - bar.top - elevation"
-    shelves: 2
-    board: 1.8
-    plinth: 0
-    color: "#cda579"
-    inner: "#cda579"
-    lumens_m: 0
-    kelvin: 3000
-    variant: oak
-    variants:
-      oak: {label: "Светлый дуб", surface_material: bathroom-oak}
-      plain: {label: "Однотонный"}
-  - id: bar-blind
-    label: "Глухая белая панель"
-    parent: bar-base
-    wall: C-D
-    position: "=sofa-shelf.gap + 0.2"
-    width: "=sofa-shelf.depth - 0.2"
-    gap: "=n-base.gap + sofa-shelf.width"
-    depth: "=bar-base.face"
-    elevation: "=sofa-shelf.elevation + 0.2"
-    height: "=sofa-shelf.height - 0.4"
-    color: "#faf9f6"
-  - id: bar-toe
-    label: "Цоколь под полками"
-    parent: bar-base
-    wall: C-D
-    position: "=sofa-shelf.gap"
-    width: "=sofa-shelf.depth - 4"
-    gap: "=n-base.gap"
-    depth: "=n-base.depth - 6"
-    height: "=lower.toe"
-    color: "#42372d"
   # Second wall cabinet (Maxim, 2026-11-08): along C-D over the hob, from the corner (behind e-upper)
   # to the end of the n-base run; its bottom line follows e-upper.
   - id: n-upper
@@ -432,47 +376,86 @@ objects:
     variants:
       limestone: {label: "Бежевый известняк", surface_material: sand-limestone}
       plain: {label: "Однотонный"}
-  # Oak return at the free short end. The central slats have their own visibility switch.
+  # Two seats beyond the sofa arm. The end shelves face west, so their depth runs along C-D.
   - id: bar-set
     label: "Барный стол"
     type: group
   - id: bar
-    label: "Стол"
+    label: "Стол на двоих"
     parent: bar-set
     type: table
     wall: C-D
-    position: 184.5
+    position: "=bar-canopy.position + bar-canopy.width - width"
     gap: 0
-    width: 70
-    depth: 176
+    width: 75
+    depth: 205
     height: "=lower.height + lower.top"
-    top: 4
+    top: "=lower.top"
     leg: 0
     color: "#cda579"
     end_panel: true
+    variant: graphite
+    variants:
+      graphite: {label: "Графит", carcass: "#292827"}
+      oak: {label: "Светлый дуб", surface_material: bathroom-oak}
+      plain: {label: "Однотонный"}
+    elevation: 0
+    finish: satin
+  - id: bar-end-shelf
+    label: "Нижние полки у стены · к дивану"
+    type: shelf
+    decor: books
+    parent: bar-set
+    top_cover: bar
+    wall: B-C
+    position: "=306.1 - bar-shelf.gap - width"
+    width: "=bar-shelf.depth"
+    gap: "=bar-shelf.position"
+    depth: "=bar-shelf.width"
+    elevation: "=bar.elevation"
+    height: "=bar.height - bar.top"
+    shelves: 1
+    board: "=bar-shelf.board"
+    plinth: "=lower.toe"
+    color: "#cda579"
+    inner: "#cda579"
+    lumens_m: 95
+    kelvin: 2800
     variant: oak
     variants:
       oak: {label: "Светлый дуб", surface_material: bathroom-oak}
       plain: {label: "Однотонный"}
-    elevation: 0
-  - id: bar-screen
+  - id: bar-slats
     label: "Рейки под столом"
     parent: bar-set
     type: slats
     wall: D-A
-    position: "=n-base.gap + n-base.depth + 0.1"
-    gap: "=536.2 - bar.position - (bar.width + depth) / 2"
+    position: "=bar-shelf.gap + bar-shelf.depth"
+    gap: "=536.2 - bar.position - bar.width + 30"
     width: "=bar.gap + bar.depth - bar.top - position"
     depth: 2.4
     elevation: "=bar.elevation"
     height: "=bar.height - bar.top"
-    rails: 25
-    rail_width: 2.8
+    rails: 43
+    rail_width: 3
     color: "#cda579"
     variant: oak
     variants:
       oak: {label: "Светлый дуб", surface_material: bathroom-oak}
       plain: {label: "Однотонный"}
+  - id: bar-led
+    label: "Подсветка под столом"
+    parent: bar-set
+    type: strip
+    wall: D-A
+    position: "=bar-slats.position + 2"
+    gap: "=bar-slats.gap - 6"
+    width: "=bar-slats.width - 4"
+    depth: 1.2
+    height: 0.5
+    elevation: "=bar-slats.elevation + bar-slats.height - height"
+    lumens_m: 120
+    kelvin: 2800
   - id: bar-canopy
     finish: wood
     label: "Потолочная секция над столом"
@@ -480,7 +463,7 @@ objects:
     wall: C-D
     position: "=n-upper.position + n-upper.width"
     gap: "=n-upper.gap"
-    width: "=bar.width + 2 * (bar.position - position)"
+    width: 60
     depth: "=bar.depth"
     height: 8
     elevation: "=mezz.level - height"
@@ -490,12 +473,12 @@ objects:
       oak: {label: "Светлый дуб", surface_material: bathroom-oak}
       plain: {label: "Однотонный"}
   - id: bar-shelf
-    label: "Полка с книгами"
+    label: "Верхние полки над столом"
     parent: bar-set
     type: shelf
-    decor: books
-    lumens_m: 0
-    kelvin: 3000
+    decor: books-pottery
+    lumens_m: 130
+    kelvin: 2800
     top_cover: bar-canopy
     params:
       corner_radius: {value: 10, label: "Радиус скругления полок"}
@@ -505,9 +488,9 @@ objects:
     gap: "=bar-canopy.gap"
     width: "=bar-canopy.width"
     depth: "=n-upper.depth"
-    elevation: "=n-upper.elevation"
+    elevation: "=bar.elevation + bar.height"
     height: "=bar-canopy.elevation - elevation"
-    shelves: 1
+    shelves: 3
     board: 2
     plinth: 0
     color: "#cda579"
@@ -529,35 +512,37 @@ objects:
     color: "#845c3e"
   # Rio with the leg shafts extended 20 cm for a seat at about 63 cm.
   - id: stool-1
-    label: "Стул Rio (1)"
+    label: "Стул у дивана"
     parent: bar-set
     wall: C-D
-    position: "=bar.position - 15 - width / 2"
-    gap: "=bar.gap + bar.depth - 50 - depth / 2"
+    position: "=bar.position + bar.width + 15 - width / 2"
+    gap: "=bar.gap + bar.depth - bar.top - 89 - depth / 2"
     width: 50.8
     depth: 50.4
     height: 100
     model: assets/models/rio-counter-chair.glb
+    color: "#a18160"
     finish: plastic       # polypropylene (photoreal render)
-    rotation: 90
+    rotation: 270
   - id: stool-2
-    label: "Стул Rio (2)"
+    label: "Стул у торца"
     parent: bar-set
     wall: C-D
     position: "=bar.position + bar.width + 15 - width / 2"
-    gap: "=stool-1.gap"
+    gap: "=stool-1.gap + 59"
     width: 50.8
     depth: 50.4
     height: 100
     rotation: 270
     model: assets/models/rio-counter-chair.glb
+    color: "#a18160"
     finish: plastic       # polypropylene (photoreal render)
   - id: bar-blooms
     label: "Зелень в белом кашпо"
     parent: bar-set
     wall: C-D
     position: "=bar.position + 3"
-    gap: "=bar.gap + 6"
+    gap: "=bar.gap + 40"
     elevation: "=bar.elevation + bar.height"
     width: 30
     depth: 30
@@ -568,7 +553,7 @@ objects:
     parent: bar-set
     wall: C-D
     position: "=bar.position + 36"
-    gap: "=bar.gap + 15"
+    gap: "=bar.gap + 43"
     elevation: "=bar.elevation + bar.height"
     width: 19
     depth: 19
@@ -578,8 +563,8 @@ objects:
     label: "Капучино на блюдце (1)"
     parent: bar-set
     wall: C-D
-    position: "=bar.position + 26"
-    gap: "=bar.gap + 48"
+    position: "=bar.position + bar.width - 29"
+    gap: "=stool-1.gap + (stool-1.depth - depth) / 2"
     elevation: "=bar.elevation + bar.height"
     width: 16.2
     depth: 16.2
@@ -590,8 +575,8 @@ objects:
     label: "Круассаны на тарелке"
     parent: bar-set
     wall: C-D
-    position: "=bar.position + 17.5"
-    gap: "=bar.gap + 79"
+    position: "=bar.position + 16"
+    gap: "=stool-1.gap + (stool-1.depth + 59 - depth) / 2"
     elevation: "=bar.elevation + bar.height"
     width: 25
     depth: 25
@@ -601,8 +586,8 @@ objects:
     label: "Капучино на блюдце (2)"
     parent: bar-set
     wall: C-D
-    position: "=bar.position + 22"
-    gap: "=bar.gap + 119"
+    position: "=cup-1.position"
+    gap: "=stool-2.gap + (stool-2.depth - depth) / 2"
     elevation: "=bar.elevation + bar.height"
     width: 16.2
     depth: 16.2
@@ -614,7 +599,7 @@ objects:
     parent: bar-set
     wall: C-D
     position: "=bar.position + 15"
-    gap: "=bar.gap + 149"
+    gap: "=cup-2.gap"
     elevation: "=bar.elevation + bar.height"
     width: 7.5
     depth: 15
@@ -762,38 +747,55 @@ objects:
   - id: lighting
     label: "Освещение"
     type: group
-  # Slim pendants centred over the table, measured to the underside of each diffuser.
-  - id: pendant-brass
-    label: "Подвес над столом · латунь"
-    type: light
-    parent: lighting
-    mount_on: bar-canopy
-    pendant: brass
-    wall: C-D
-    position: "=bar.position + (bar.width - width) / 2"
-    gap: "=bar.gap + bar.depth - 44 - depth / 2"
-    elevation: "=bar.elevation + bar.height + 86"
-    width: 5.5
-    depth: "=width"
-    height: 32
-    lumens: 220
-    kelvin: 2800
-    beam: 68
-    shadow: true
+  # Three pendants positioned along the exposed part of the oak canopy.
   - id: pendant-black
-    label: "Подвес над столом · чёрный"
+    label: "Подвес над столом · у полок"
     type: light
     parent: lighting
     mount_on: bar-canopy
     pendant: black
     wall: C-D
-    position: "=bar.position + (bar.width - width) / 2"
-    gap: "=bar.gap + 68 - depth / 2"
-    elevation: "=bar.elevation + bar.height + 79"
-    width: 5.5
+    position: "=bar-canopy.position + (bar-canopy.width - width) / 2"
+    gap: "=bar-shelf.depth + (bar.depth - bar-shelf.depth) * 0.22 - depth / 2"
+    elevation: "=bar.elevation + bar.height + 86"
+    width: 8
     depth: "=width"
-    height: 32
-    lumens: 220
+    height: 22
+    lumens: 160
+    kelvin: 2800
+    beam: 68
+    shadow: true
+  - id: pendant-brass
+    label: "Подвес над столом · центральный"
+    type: light
+    parent: lighting
+    mount_on: bar-canopy
+    pendant: brass
+    wall: C-D
+    position: "=bar-canopy.position + (bar-canopy.width - width) / 2"
+    gap: "=bar-shelf.depth + (bar.depth - bar-shelf.depth) * 0.5 - depth / 2"
+    elevation: "=bar.elevation + bar.height + 86"
+    width: 8
+    depth: "=width"
+    height: 22
+    lumens: 160
+    kelvin: 2800
+    beam: 68
+    shadow: true
+  - id: pendant-end
+    label: "Подвес над столом · у торца"
+    type: light
+    parent: lighting
+    mount_on: bar-canopy
+    pendant: black
+    wall: C-D
+    position: "=bar-canopy.position + (bar-canopy.width - width) / 2"
+    gap: "=bar-shelf.depth + (bar.depth - bar-shelf.depth) * 0.78 - depth / 2"
+    elevation: "=bar.elevation + bar.height + 86"
+    width: 8
+    depth: "=width"
+    height: 22
+    lumens: 160
     kelvin: 2800
     beam: 68
     shadow: true
@@ -919,6 +921,7 @@ furniture: []
 accessories: []
 
 notes: |
+  2026-12-18: Replace the cabinet under the peninsula with aligned oak shelves, two seats towards the living room and three pendants.
   2026-12-18: Books and ceramics on the sofa-facing shelves.
   2026-12-18: Adjustable sofa-facing shelves above a recessed plinth. White fixed panel and adjoining door follow shelf depth.
   2026-12-14: Shelf flush with C-D uppers, short window-side return, canopy serves as its top.

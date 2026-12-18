@@ -1883,7 +1883,13 @@ function placeShelf(o, w, picked) {
     const scale = o.decor === 'books-pottery'
       ? Math.min(iw / 62, sd / 22, step / 32)
       : Math.min(iw / 42, sd / 26, step / 36);
-    if (scale > 0) under.forEach((y, i) => shelfBooks(g, o, y - step, scale, i));
+    if (scale > 0) {
+      // Keep books near the open edge even in a deep end unit.
+      const contents = new THREE.Group();
+      contents.position.z = Math.max(0, D / 2 - 10 * scale - 4) * S;
+      g.add(contents);
+      under.forEach((y, i) => shelfBooks(contents, o, y - step, scale, i));
+    }
   }
   const lm = o.lumens_m ?? 0;
   if (lm > 0 && iw > 1) under.forEach(y => {
@@ -1969,6 +1975,7 @@ function placeArtwork(o,w) {
 // kitchen: true -> the slab in kitchen_colors.worktop (reads as a continuation of the worktop); legs in `color`.
 function placeTable(o, w, picked) {
   const surface = R.cabinet_materials?.[variantOf(o).surface_material];
+  const finish = variantOf(o).carcass ?? o.color;
   const th = Math.min(o.top || 4, o.height), lg = Math.min(o.leg ?? 5, o.width / 2, o.depth / 2);
   const ins = Math.min(5, (o.width - 2 * lg) / 2, (o.depth - 2 * lg) / 2);
   const line = new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: .25 });
@@ -1985,11 +1992,11 @@ function placeTable(o, w, picked) {
   };
   const u0 = o.position, u1 = o.position + o.width, t0 = o.gap, t1 = o.gap + o.depth;
   const z0 = o.elevation, z1 = o.elevation + o.height;
-  piece(u0, u1, t0, t1, z1 - th, z1, o.kitchen === true ? palOf(o).worktop : o.color, .3);
-  if (o.end_panel) piece(u0, u1, t1 - Math.min(th, o.depth / 2), t1, z0, z1 - th, o.color, .4);
+  piece(u0, u1, t0, t1, z1 - th, z1, o.kitchen === true ? palOf(o).worktop : finish, .3);
+  if (o.end_panel) piece(u0, u1, t1 - Math.min(th, o.depth / 2), t1, z0, z1 - th, finish, .4);
   if (lg > 0) for (const u of [u0 + ins, u1 - ins - lg]) {
     for (const t of o.end_panel ? [t0 + ins] : [t0 + ins, t1 - ins - lg])
-      piece(u, u + lg, t, t + lg, z0, z1 - th, o.color, .4);
+      piece(u, u + lg, t, t + lg, z0, z1 - th, finish, .4);
   }
   if (picked) selectionBox(o, w);
 }
