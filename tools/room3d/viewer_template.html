@@ -632,6 +632,7 @@ const rangeOf = (it, k) => {
     rails: [1, 80], rail_width: [.5, (it.type === 'slats' ? it.width : it.depth) / it.rails], rail_thickness: [.5, Math.min(it.width / 2, it.height)],
     leg: [0, Math.min(it.width, it.depth) / 2],
     corner_radius: [0, Math.max(0, Math.min(it.width - it.board, it.depth - it.left_depth))],
+    drawer_pull: [0, Math.max(0, it.depth - 10)],
     shelves: [0, 30], board: [.5, 5], plinth: [0, 30],
     mullion: [10, it.width - 10], doors: [it.kitchen ? 1 : 0, 12], panel: [.5, it.depth], stand: [0, it.height - 10],
     ...LIGHT_RANGE, kelvin: kelvinRange(it),
@@ -1121,10 +1122,11 @@ function build() {
     const sideMaterial = R.cabinet_materials?.[style.side_material];
     const toe = clamp(o.toe || 0, 0, o.height / 2);
     let body;
-    if (swings) {
+    const drawers = o.fronts && o.drawer_pull != null;
+    if (swings || drawers) {
       const { width, depth, height, elevation } = o;
-      const cabinetDepth = depth - (doorCount >= 1 ? doorThickness : 0);
-      const lowerHeight = clamp(o.plinth ?? 0, 0, height / 2);
+      const cabinetDepth = depth - (drawers || doorCount >= 1 ? doorThickness : 0);
+      const lowerHeight = drawers ? toe : clamp(o.plinth ?? 0, 0, height / 2);
       const panel = (x0, x1, t0, t1, bottom, top) => {
         const meshes = pieces({ x0, x1, t0, t1, z0: elevation + bottom, z1: elevation + top }, bodyColor, .6);
         if (sideMaterial) meshes.forEach(mesh => applyCabinetTexture(mesh, sideMaterial, [0, 1, 2, 3, 4, 5]));
@@ -1228,7 +1230,18 @@ function build() {
             const rail = top < o.height ? column.rail || 0 : 0;
             const gap = rail ? rail / 2 : .2;
             if (top > o.height || top - gap <= bottom) continue;
-            pieces({ ...x, t0: o.depth - 1.7, t1: o.depth + .1,
+            const travel = drawers ? clamp(o.drawer_pull, 0, Math.max(0, o.depth - 10)) : 0;
+            if (drawers && right - left > 4 * board && top - gap - bottom > 4 * board && o.depth > 10) {
+              const a = left + board + .6, b = right - board - .6;
+              const back = travel + 5, face = travel + o.depth - 1.7;
+              const base = o.elevation + bottom + board + .5, rim = o.elevation + top - gap - 2;
+              const tray = (x0, x1, t0, t1, z0, z1) => pieces({x0, x1, t0, t1, z0, z1}, bodyColor, .6);
+              tray(a, b, back, face, base, base + 1);
+              tray(a, a + 1, back, face, base + 1, rim);
+              tray(b - 1, b, back, face, base + 1, rim);
+              tray(a + 1, b - 1, back, back + 1, base + 1, rim);
+            }
+            pieces({ ...x, t0: o.depth - 1.7 + travel, t1: o.depth + .1 + travel,
                      z0: o.elevation + bottom, z1: o.elevation + top - gap }, pal.facade, roughness).forEach(finishFront);
             if (rail) pieces({ ...x, t0: o.depth - 1.7, t1: o.depth - .8,
                               z0: o.elevation + top - gap, z1: o.elevation + top + gap }, '#39332d', .38);
@@ -2798,6 +2811,7 @@ const sections = it => it.kind ? [
   ['Размер', it.type === 'slats' ? [['width', 'Длина перегородки'], ['depth', 'Толщина рейки'], ['height', 'Высота']]
     : [['width', 'Ширина'], ['depth', 'Глубина'], ['height', 'Высота'], ...(it.top != null ? [['top', 'Столешница']] : [])]],
   ...(it.type === 'table' ? [['Ножки', [['leg', 'Сечение ножки']]]] : []),
+  ...(it.params?.drawer_pull ? [['Ящики', [['drawer_pull', it.params.drawer_pull.label]]]] : []),
   ...(it.doors != null ? [['Фасады', [['doors', it.facade_layout === 'drawers' ? 'Ящиков' : 'Дверец']]]] : []),
   ...(it.type === 'tv' ? [['Телевизор', [['panel', 'Толщина панели'], ['stand', 'Высота подставки под панелью']]]] : []),
   ...(it.type === 'slats' ? [['Рейки', [['rails', 'Количество'], ['rail_width', 'Ширина рейки']]]] : []),

@@ -143,15 +143,19 @@ objects:
     parent: mezz
     depth: "=upper.depth"
   - id: e-base
-    label: "Шкаф под СВЧ · две полки"
+    label: "Тумба под СВЧ · три выдвижных ящика"
     parent: lower
     wall: B-C
     position: 141.5
     width: 60
-    doors: 2
-    doors_open: false
-    shelves: 2
-    plinth: "=lower.toe"
+    params:
+      toe: "=lower.toe"
+      small: "=(height - toe) / 4"
+      deep_top: "=height - 2 * small"
+      middle_top: "=height - small"
+      drawer_pull: {value: 0, label: "Выдвижение ящиков"}
+    fronts:
+      - {splits: [deep_top, middle_top]}
     kitchen: true
   - id: sink-base
     label: "Угловая тумба под мойку"
@@ -977,6 +981,7 @@ furniture: []
 accessories: []
 
 notes: |
+  2026-12-18: Replaced the shelves under the microwave with three drawers, 2:1:1 from bottom to top.
   2026-12-18: B-C, 60 cm microwave bay with two shelves behind doors below the counter.
     Sink moved 10 cm toward C. Blind corner with one door and provisional bin. Verify plumbing and ME3BP ventilation before fabrication.
   2026-12-18: Replace the cabinet under the peninsula with aligned oak shelves, two seats towards the living room and three pendants.
