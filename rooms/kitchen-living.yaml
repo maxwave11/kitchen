@@ -215,8 +215,7 @@ objects:
     wall: B-C
     position: "=e-base.position"
     width: "=e-base.width"
-    depth: "=microwave.depth"
-    gap: "=splash-e.depth"
+    gap: "=e-upper.gap"
     elevation: 145
     kitchen: true
   - id: e-upper
@@ -371,17 +370,18 @@ objects:
     height: 18
     color: "#1d1d1d"
     gloss: true                                 # black glass, as the hob and the oven
+  # Compact placeholder, dimensions based on Bosch BFL524MS0. Electrolux mesh for appearance only.
   - id: microwave
-    label: "Микроволновка Electrolux ME3BP"
+    label: "Компактная СВЧ · макет 59,4 × 31,7 × 38,2 см"
     parent: upper
     wall: B-C
     position: "=mw-cabinet.position + (mw-cabinet.width - width) / 2"
-    gap: "=mw-cabinet.gap + 1.5"
+    gap: "=mw-cabinet.gap + mw-cabinet.depth - depth + 0.1"
     elevation: "=mw-cabinet.elevation + 1.7"
-    cutout: {in: mw-cabinet, width: 60, depth: 44.1, height: 39.1}
-    width: 59.5
-    depth: 44.1
-    height: 38.9
+    cutout: {in: mw-cabinet, width: 60, depth: 31.7, height: 38.4}
+    width: 59.4
+    depth: 31.7
+    height: 38.2
     model: assets/models/electrolux-me3bp.glb
     rotation: 0
   # Oven Hafele 495.10.044 (SENSE SERIES combi, from Maxim's sources/*.3ds; the manufacturer file is an exploded CAD view: parts
@@ -403,11 +403,25 @@ objects:
     label: "Фартук за мойкой"
     parent: kitchen
     wall: B-C
-    position: "=e-base.position"
-    width: "=e-base.width + sink-base.width"
+    position: "=sink-base.position"
+    width: "=sink-base.width"
     depth: 1
     elevation: "=lower.height + lower.top"
     height: "=e-upper.elevation - elevation"
+    color: "#c5b19a"
+    variant: limestone
+    variants:
+      limestone: {label: "Бежевый известняк", surface_material: sand-limestone}
+      plain: {label: "Однотонный"}
+  - id: splash-mw
+    label: "Фартук под СВЧ"
+    parent: kitchen
+    wall: B-C
+    position: "=e-base.position"
+    width: "=e-base.width"
+    depth: "=splash-e.depth"
+    elevation: "=lower.height + lower.top"
+    height: "=mw-cabinet.elevation - elevation"
     color: "#c5b19a"
     variant: limestone
     variants:
@@ -981,6 +995,8 @@ furniture: []
 accessories: []
 
 notes: |
+  2026-12-18: Microwave cabinet follows upper.depth (35 cm). Compact placeholder only, appliance not selected.
+    Original Electrolux ME3BP (59.5 x 44.1 x 38.9 cm) is too deep. Check niche and ventilation for final model.
   2026-12-18: Replaced the shelves under the microwave with three drawers, 2:1:1 from bottom to top.
   2026-12-18: B-C, 60 cm microwave bay with two shelves behind doors below the counter.
     Sink moved 10 cm toward C. Blind corner with one door and provisional bin. Verify plumbing and ME3BP ventilation before fabrication.
