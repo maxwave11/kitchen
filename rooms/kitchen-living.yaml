@@ -573,8 +573,8 @@ objects:
     wall: C-D
     position: "=bar-shelf.position + bar-shelf.width"
     gap: "=bar-shelf.gap"
-    width: "=bar-canopy.position + bar-canopy.width - position"
-    depth: "=bar-shelf.depth"
+    width: 24
+    depth: 35
     elevation: "=bar-shelf.elevation"
     height: "=bar-shelf.height"
     shelves: "=bar-shelf.shelves"
@@ -1012,6 +1012,7 @@ furniture: []
 accessories: []
 
 notes: |
+  2026-12-18: Floating shelf width and depth are independently editable. Keep alignment with the display cabinet.
   2026-12-18: Wall-white floating boards beside the display cabinet, no side or back panels.
   2026-12-18: Open rounded shelves from the display cabinet to the canopy edge, aligned with the cabinet boards.
   2026-12-18: Extend the single glass door over all compartments of bar-shelf.
