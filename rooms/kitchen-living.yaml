@@ -104,7 +104,7 @@ objects:
     fridge_facade: "#cda579"
     fridge_material: oak
     carcass: "#654a29"
-    worktop: "#6b6259"
+    worktop: "#494641"
   - id: lower
     label: "Нижняя часть"
     params:
@@ -143,19 +143,17 @@ objects:
     parent: mezz
     depth: "=upper.depth"
   - id: e-base
-    label: "Тумба под СВЧ · три выдвижных ящика"
+    label: "Встроенная посудомоечная машина"
+    type: dishwasher
     parent: lower
     wall: B-C
     position: 141.5
     width: 60
     params:
       toe: "=lower.toe"
-      small: "=(height - toe) / 4"
-      deep_top: "=height - 2 * small"
-      middle_top: "=height - small"
-      drawer_pull: {value: 0, label: "Выдвижение ящиков"}
-    fronts:
-      - {splits: [deep_top, middle_top]}
+      door_angle: {value: 0, label: "Угол дверцы"}
+      upper_pull: {value: 0, label: "Верхняя корзина"}
+      lower_pull: {value: 0, label: "Нижняя корзина"}
     kitchen: true
   - id: sink-base
     label: "Угловая тумба под мойку"
@@ -199,10 +197,10 @@ objects:
     label: "Мойка Hansgrohe C51-F450-01"
     parent: kitchen
     wall: B-C
-    position: "=sink-base.position + (e-base.width - width) / 2"
+    position: "=sink-base.position + 2"
     gap: 5
     elevation: "=lower.height - 24.5"   # the basin hangs 24.5 cm under the worktop line
-    width: 56
+    width: 55
     depth: 52
     height: 62.5
     model: assets/models/hansgrohe-c51-f450-01.glb
@@ -274,23 +272,45 @@ objects:
     rotation: 0
   - id: n-base
     label: "Нижние шкафы (C-D)"
-    params:
-      toe: "=lower.toe"
-      worktop_width: "=bar.position - position"
-      oven_center: "=oven.position - position + oven.width / 2"
-      oven_start: "=oven_center - 30"
-      oven_end: "=oven_center + 30"
-      oven_bottom: "=oven.elevation - elevation"
-      oven_top: "=oven_bottom + oven.height"
-    fronts:
-      - {end: oven_start, splits: [40, 71]}
-      - {end: oven_end, splits: [oven_bottom, oven_top]}
-      - {}
+    type: group
     parent: lower
     wall: C-D
     position: 60
-    width: 160
-    color: "#d8cfc4"
+    width: "=n-drawers.width + n-oven.width + n-door.width"
+    params:
+      worktop_width: "=bar.position - position"
+  # C-D runs from right to left when facing these cabinets.
+  - id: n-door
+    label: "Левый шкаф"
+    parent: n-base
+    wall: C-D
+    position: "=n-oven.position + n-oven.width"
+    width: 52
+    params: {toe: "=lower.toe"}
+    fronts: [{}]
+    kitchen: true
+  - id: n-oven
+    label: "Средний шкаф с духовкой"
+    parent: n-base
+    wall: C-D
+    position: "=n-drawers.position + n-drawers.width"
+    width: 45
+    params:
+      toe: "=lower.toe"
+      oven_bottom: "=oven.elevation - elevation"
+      oven_top: "=oven_bottom + oven.height"
+    fronts:
+      - {splits: [oven_bottom, oven_top]}
+    kitchen: true
+  - id: n-drawers
+    label: "Правый шкаф с ящиками"
+    parent: n-base
+    wall: C-D
+    position: "=n-base.position"
+    width: 60
+    params: {toe: "=lower.toe"}
+    fronts:
+      - {splits: [40, 71]}
     kitchen: true
   # Second wall cabinet (Maxim, 2026-11-08): along C-D over the hob, from the corner (behind e-upper)
   # to the end of the n-base run; its bottom line follows e-upper.
@@ -301,7 +321,7 @@ objects:
     wall: C-D
     position: "=upper.depth"
     elevation: "=e-upper.elevation"
-    width: 155.5
+    width: 152.5
     color: "#e9e6df"
     kitchen: true
   # Top row: mezzanine cabinets up to the ceiling (height and elevation from `mezz`), over the portal, fridge column and both runs.
@@ -349,7 +369,7 @@ objects:
     label: "Варочная панель"
     parent: kitchen
     wall: C-D
-    position: 111.5
+    position: 121.5  # preserve the existing hob offset
     gap: 4.1
     elevation: "=lower.height + lower.top"      # lies on the worktop
     width: 45
@@ -376,7 +396,7 @@ objects:
     parent: upper
     wall: B-C
     position: "=mw-cabinet.position + (mw-cabinet.width - width) / 2"
-    gap: "=mw-cabinet.gap + mw-cabinet.depth - depth + 0.1"
+    gap: 8.5
     elevation: "=mw-cabinet.elevation"
     cutout: {in: mw-cabinet, width: 60, depth: 31.7, height: 38.4}
     width: 59.4
@@ -390,7 +410,7 @@ objects:
     label: "Духовка Hafele 495.10.044"
     parent: kitchen
     wall: C-D
-    position: 115
+    position: 120
     gap: 11
     elevation: 30
     width: 46
@@ -432,7 +452,7 @@ objects:
     parent: kitchen
     wall: C-D
     position: "=splash-e.depth"
-    width: 174.5
+    width: 188.5
     depth: "=splash-e.depth"
     elevation: "=splash-e.elevation"
     height: "=n-upper.elevation - elevation"
@@ -450,7 +470,7 @@ objects:
     parent: bar-set
     type: table
     wall: C-D
-    position: "=bar-canopy.position + bar-canopy.width - width"
+    position: 175.5
     gap: 0
     width: 75
     depth: 180
@@ -461,7 +481,7 @@ objects:
     end_panel: true
     variant: graphite
     variants:
-      graphite: {label: "Графит", carcass: "#292827"}
+      graphite: {label: "Графит", carcass: "#494641"}
       oak: {label: "Светлый дуб", surface_material: bathroom-oak}
       plain: {label: "Однотонный"}
     elevation: 0
@@ -528,10 +548,10 @@ objects:
     wall: C-D
     position: "=n-upper.position + n-upper.width"
     gap: "=n-upper.gap"
-    width: 60
+    width: 63.5
     depth: "=bar.depth"
     height: 8
-    elevation: "=mezz.level - height"
+    elevation: 262
     color: "#cda579"
     variant: oak
     variants:
@@ -543,6 +563,10 @@ objects:
     kitchen: true
     type: shelf
     glazed_rows: all
+    decor: tableware
+    params:
+      door_tint: {value: 54, label: "Затемнение дверцы"}
+      glass_thickness: {value: 0.8, label: "Толщина стеклянных полок"}
     doors_open: false
     lumens_m: 130
     kelvin: 2800
@@ -550,7 +574,7 @@ objects:
     wall: C-D
     position: "=bar-canopy.position"
     gap: "=bar-canopy.gap"
-    width: 27.5
+    width: 48
     depth: "=n-upper.depth"
     elevation: 158.5
     height: "=bar-canopy.elevation - elevation"
@@ -558,24 +582,28 @@ objects:
     board: 2
     plinth: 0
   - id: bar-return
-    label: "Скруглённые полки рядом с витриной"
-    parent: bar-set
+    label: "Дубовые полки сбоку витрины"
+    parent: upper
     type: shelf
-    floating: true
+    decor: books
     top_cover: bar-canopy
-    params:
-      corner_radius: {value: 10, label: "Радиус скругления полок"}
-    wall: C-D
-    position: "=bar-shelf.position + bar-shelf.width"
-    gap: "=bar-shelf.gap"
-    width: 24
-    depth: 35
+    wall: B-C
+    position: "=306.1 - bar-shelf.gap - width"
+    gap: "=bar-shelf.position + bar-shelf.width"
+    width: "=bar-shelf.depth"
+    depth: "=bar-canopy.width - bar-shelf.width"
+    facade_side: start
     elevation: "=bar-shelf.elevation"
     height: "=bar-shelf.height"
     shelves: "=bar-shelf.shelves"
     board: "=bar-shelf.board"
     plinth: "=bar-shelf.plinth"
-    color: "#f3f0ea"
+    color: "#cda579"
+    inner: "#cda579"
+    variant: oak
+    variants:
+      oak: {label: "Светлый дуб", surface_material: bathroom-oak}
+      plain: {label: "Однотонный"}
   - id: leaf-print
     label: "Картина «Листья»"
     type: artwork
@@ -722,7 +750,7 @@ objects:
     label: "Тумба под ТВ"
     parent: tv-set
     wall: A-B
-    position: 40
+    position: 34.5
     gap: 2
     width: 180
     depth: 25
@@ -736,7 +764,7 @@ objects:
     parent: tv-set
     type: tv
     wall: A-B
-    position: 59
+    position: 51.5
     gap: -5.5
     elevation: 60
     width: 144.1
@@ -1007,6 +1035,9 @@ furniture: []
 accessories: []
 
 notes: |
+  2026-12-20: В витрине прозрачные полки, бокалы и чашки. Дверца из глянцевого стекла.
+  2026-12-20: Торец витрины открыт в гостиную. Полки под светлый дуб, панель со стороны кухни в цвет фасадов.
+  2026-12-20: ПММ вместо ящиков под СВЧ. Мойка с вырезом смещена на 6 см к углу C.
   2026-12-18: Display cabinet sides, back and shelves follow the kitchen front finish. Retain the black-framed glass door.
   2026-12-18: Floating shelf width and depth are independently editable. Keep alignment with the display cabinet.
   2026-12-18: Wall-white floating boards beside the display cabinet, no side or back panels.
@@ -1085,4 +1116,5 @@ notes: |
   2026-11-28: Electrolux ME3BP from the downloaded .3ds in sources, on C-D beside the hob, without a cutout.
     The 44.1 cm model (including handle) projects past the 35 cm cabinet. Textures in sources/electrolux-me3bp-textures:
     ma1 control panel and ma5 door panel use --flip-u; ma2 front panel uses the original UV orientation.
+  C-D: three adjacent cabinets share one worktop up to the bar. Their widths add up from corner C.
   TODO: exact window/door positions and sizes, utilities (water/drain riser for the sink). The plan shows only one doorway (door-1).

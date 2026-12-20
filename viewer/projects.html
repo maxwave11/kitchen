@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Кухня-гостиная · Выбор проекта</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:#f6f4ee;color:#314f43;font:14px "Segoe UI",sans-serif}
+header,nav{display:flex;align-items:center;gap:8px}
+header{padding:10px 18px;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid #d8d6cb}
+strong{font-size:17px}
+button,a{font:inherit;color:inherit;cursor:pointer;padding:9px 15px;background:white;border:1px solid #d7d5ca;border-radius:8px;text-decoration:none}
+button:hover,a:hover{border-color:#314f43}
+button[aria-pressed=true]{background:#314f43;color:white;border-color:#314f43}
+main{position:relative;flex:1}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:none}
+iframe[aria-hidden=true]{visibility:hidden}
+@media(max-width:790px){strong{display:none}header{padding:6px;justify-content:center}button,a{font-size:12px;padding:7px}}
+</style>
+<header>
+<strong>Выбор проекта</strong>
+<nav aria-label="Проекты квартиры">
+<button data-project="a">А · Проект Максима</button>
+<button data-project="b">Б · Светлый дуб</button>
+<button data-project="c">В · Стол на четверых</button>
+</nav>
+<a href="/compare" target="_blank" rel="noopener" title="Снимок проекта Максима и Светлый дуб в одном ракурсе">Сравнить в 3D ↗</a>
+</header>
+<main></main>
+<script>
+const legacy=location.pathname.endsWith('/projects.html');
+if(legacy){
+ history.replaceState(null,'','kitchen-living.html'+location.hash);
+ document.querySelector('header a').href='http://127.0.0.1:8796/';
+}
+function selectProject(){
+ const id=location.hash==='#c'?'c':location.hash==='#b'?'b':'a';
+ for(const button of document.querySelectorAll('button')){
+   const key=button.dataset.project;
+   button.setAttribute('aria-pressed',key===id);
+   let frame=document.getElementById(key);
+   if(!frame && key===id){
+     frame=document.createElement('iframe');
+     frame.id=key;
+     frame.title=button.textContent;
+     frame.allowFullscreen=true;
+     if(key==='c'){
+       const openDining=()=>{frame.src='http://127.0.0.1:8797/kitchen-living.html'};
+       fetch('/api/ping?start=dining').then(response=>{
+         if (!response.ok) throw new Error();
+         openDining();
+       }).catch(()=>{frame.srcdoc='<p>Не удалось запустить проект. Откройте kitchen-dining/start-planner.bat.</p>'});
+     } else frame.src=key==='a'?'kitchen-living.html?scene=1'+(location.hash==='#top'?'#top':''):
+       (legacy?'http://127.0.0.1:8796/kitchen-living.html':'/oak');
+     document.querySelector('main').append(frame);
+   }
+   if(frame) frame.setAttribute('aria-hidden',key!==id);
+ }
+}
+for(const button of document.querySelectorAll('button'))
+ button.onclick=()=>location.hash=button.dataset.project;
+addEventListener('hashchange',selectProject);
+selectProject();
+</script>
+</html>

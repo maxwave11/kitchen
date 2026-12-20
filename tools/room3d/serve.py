@@ -2,7 +2,7 @@
 """Local server for the 3D viewer: serves viewer/ and writes edits made in the viewer back into the room YAML.
 
 Usage (from the repo root):
-    py -3.11 tools/room3d/serve.py [--open] [--port 8765] [--bind 127.0.0.1]
+    py -3.11 tools/room3d/serve.py [--open] [--port 8795] [--bind 127.0.0.1]
 
   GET  /<room>.html   the viewer; rebuilt first when rooms/<room>.yaml, apartment.yaml, the template or the builder is newer
   GET  /api/ping      lets the viewer know that saving to the server works
@@ -23,6 +23,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 import webbrowser
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -286,6 +287,36 @@ def rebuild(html, room_yaml):
     return r.returncode == 0
 
 
+OAK = ROOT.parent / "kitchen-oak"
+OAK_URL = "http://127.0.0.1:8796"
+DINING = ROOT.parent / "kitchen-dining"
+DINING_URL = "http://127.0.0.1:8797"
+PROJECT_LOCK = threading.Lock()
+
+
+def ensure_project(folder, url, project):
+    def running():
+        try:
+            with urlopen(url + "/api/ping", timeout=.5) as response:
+                return json.load(response).get("project") == project
+        except (OSError, ValueError):
+            return False
+
+    with PROJECT_LOCK:
+        if running():
+            return True
+        proc = subprocess.Popen([sys.executable, "-X", "utf8", "tools/room3d/serve.py"],
+                                cwd=folder, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(30):
+            time.sleep(.15)
+            if running():
+                return True
+            if proc.poll() is not None:
+                break
+        return False
+
+
 class Handler(SimpleHTTPRequestHandler):
     def send_head(self):
         path = Path(self.translate_path(self.path))
@@ -320,6 +351,21 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         url = urlsplit(self.path)
         path = url.path
+        if path == "/api/ping" and parse_qs(url.query).get("start") == ["dining"]:
+            if not (DINING / "tools/room3d/serve.py").is_file() or not ensure_project(DINING, DINING_URL, "kitchen-dining"):
+                return self.reply(503, {"ok": False})
+            return self.reply(200, {"ok": True})
+        if (OAK / "viewer/index.html").is_file() or (DINING / "viewer/kitchen-living.html").is_file():
+            if path == "/kitchen-living.html" and "scene" not in parse_qs(url.query):
+                self.path = "/projects.html"
+                return super().do_GET()
+            if path in ("/oak", "/compare") and OAK.is_dir():
+                if not ensure_project(OAK, OAK_URL, "oak-comparison"):
+                    return self.send_error(503, "Cannot start kitchen-oak on port 8796")
+                self.send_response(302)
+                self.send_header("Location", OAK_URL + ("/" if path == "/compare" else "/kitchen-living.html"))
+                self.end_headers()
+                return
         if path == "/api/ping":
             return self.reply(200, PING)
         if path == "/api/visibility":
@@ -386,7 +432,7 @@ def open_planner(url):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--port", type=int, default=8795)
     ap.add_argument("--bind", default="127.0.0.1")
     ap.add_argument("--open", action="store_true", help="open the kitchen planner in the default browser")
     args = ap.parse_args()

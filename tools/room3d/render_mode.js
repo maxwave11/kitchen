@@ -395,11 +395,12 @@ function cameraInside() {                                            // in the r
 }
 function prepare() {
   glassMat ||= new W.MeshPhysicalMaterial({ color: 0xf7f9f8, roughness: 0, metalness: 0, transmission: 1, ior: 1.5, thickness: .004 });
+
   screenMat ||= new W.MeshPhysicalMaterial({ color: 0x050505, roughness: .03, metalness: 0, clearcoat: 1, clearcoatRoughness: .02 });
   mirrorMat ||= new W.MeshPhysicalMaterial({ color: 0xf3f3f3, roughness: .01, metalness: 1 });
   const S = V.scene, above = V.camera.position.y / V.S >= V.H;
   inside = cameraInside();
-  saved = { env: S.environment, envI: S.environmentIntensity, bg: S.background, mats: [], vis: [], added: [] };
+  saved = { env: S.environment, envI: S.environmentIntensity, bg: S.background, mats: [], vis: [], added: [], panes: [] };
   const set = (o, v) => { saved.vis.push([o, 'visible', o.visible]); o.visible = v; };
   const prop = (o, k, v) => { saved.vis.push([o, k, o[k]]); o[k] = v; };
   const exposure = exposureValue();
@@ -438,10 +439,21 @@ function prepare() {
     if (!o.isMesh || !o.visible) return;
     const m = o.material, ms = [m].flat();
     if (lensMats.has(m)) prop(o, 'visibleToShadowRays', false);
+    // The physical pane provides its own reflections in the path tracer.
+    if (o.userData.paneReflection) { set(o, false); return; }
     if (o.isReflector) { saved.mats.push([o, m]); o.material = o.userData.wallMirror ? mirrorMat : screenMat; return; }
     if (ms.every(x => x?.visible === false) || !ms.every(x => x?.isMeshStandardMaterial)) { set(o, false); return; }   // click boxes, zones
     if (m === V.ceilMat && !inside && above) { set(o, false); return; }
-    if (m.transparent && m.opacity < .5 && m.isMeshPhysicalMaterial) {   // window panes
+    if (o.userData.doorTint != null) {
+      const tint = o.userData.doorTint;
+      const pane = glassMat.clone();
+      pane.color.lerp(m.color, tint);
+      pane.roughness = m.roughness;
+      saved.panes.push(pane);
+      saved.mats.push([o, m]); o.material = pane;
+      prop(o, 'visibleToShadowRays', false);
+    }
+    else if (m.transparent && m.opacity < .5 && m.isMeshPhysicalMaterial) {   // window panes
       saved.mats.push([o, m]); o.material = glassMat;
       saved.vis.push([o, 'visibleToShadowRays', o.visibleToShadowRays]); o.visibleToShadowRays = false;
     }
@@ -460,6 +472,7 @@ function restore() {
   if (!saved) return;
   const S = V.scene;
   saved.mats.forEach(([o, m]) => { o.material = m; });
+  saved.panes.forEach(m => m.dispose());
   saved.added.forEach(o => { o.removeFromParent(); o.dispose?.(); });
   for (let i = saved.vis.length - 1; i >= 0; i--) { const [o, k, v] = saved.vis[i]; o[k] = v; }   // backwards: the first value wins
   S.environment?.dispose?.();

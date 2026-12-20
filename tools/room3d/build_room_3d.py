@@ -161,7 +161,7 @@ def by_id(items):
 
 REMOVED = {"x": "wall + position + gap", "y": "wall + position + gap", "sx": "width / depth", "sy": "width / depth",
            "against": "wall", "group": "parent: <id of a type: group object>"}
-SHAPES = ("artwork", "portal", "slats", "shelf", "table", "tv", "mirror", "radiator", "rug", "light", "strip", "bulb")      # objects drawn in their own way (not a plain box)
+SHAPES = ("dishwasher", "artwork", "portal", "slats", "shelf", "table", "tv", "mirror", "radiator", "rug", "light", "strip", "bulb")      # objects drawn in their own way (not a plain box)
 # what an object is made of, for the photoreal render (render_mode.js); the viewer itself does not use it
 FINISHES = ("fabric", "wood", "plastic", "paint", "satin", "gloss", "metal", "chrome", "stone")
 CONTAINERS = ("group", "kitchen")
@@ -295,7 +295,7 @@ def make_object(o, wall_ids, embed_model, where):
             out.update(glazed_rows="all" if rows == "all" else int(rows), doors_open=o.get("doors_open") is True)
         if o.get("top_cover"):
             out["top_cover"] = o["top_cover"]
-        if o.get("decor") in ("books", "books-pottery"):
+        if o.get("decor") in ("books", "books-pottery", "tableware"):
             out["decor"] = o["decor"]
         out.update({"shelves": raw(o.get("shelves"), 4), "board": raw(o.get("board"), 1.8), "plinth": raw(o.get("plinth"), 0),
                     "inner": str(o.get("inner") or "#b08b5e"),

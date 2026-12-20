@@ -2,6 +2,12 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<script>
+// Planners already running before the project selector was installed still serve this template directly.
+if (location.hostname === '127.0.0.1' && location.port === '8765' &&
+    location.pathname === '/kitchen-living.html' && !new URLSearchParams(location.search).has('scene'))
+  location.replace('projects.html' + location.hash);
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
 <!-- UI kit: Shoelace (web components). Theme follows the system: the dark theme is a class on <html>. -->
@@ -244,7 +250,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
 const R = __ROOM_DATA__;
@@ -289,6 +295,8 @@ const hasColor = it => !it.kind && !isGroup(it) && !it.palette_role && (!it.kitc
 // the palette of every `kitchen:` cabinet = the room's `type: kitchen` object: fronts, carcass (sides, top, bottom), worktops
 const PAL = [['facade', 'Фасады'], ['carcass', 'Корпус'], ['worktop', 'Столешница']];
 const FRONT_FIELDS = ['facade_material', 'fridge_material', 'fridge_facade'];
+const sharedTop = it => it?.type === 'group' && it.params?.worktop_width != null;
+const inRun = it => it.parent && sharedTop(byId(it.parent));
 const hasPalette = it => isGroup(it) && PAL.every(([key]) => it[key]);
 const variantOf = it => it.variants?.[it.variant] || {};
 const frontRoughness = pal => pal.material === 'matte' ? .88 : .45;
@@ -361,6 +369,11 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 let sel = ui.sel ?? null;                          // selected item id (opening or object)
 const hid = new Set(visibility.hidden ?? MAIN.objects.filter(o => o.hidden_by_default).map(o => o.id));      // hidden object ids
+// Visibility saved before a single cabinet became a run applies to all its children.
+for (const run of OBJECTS.filter(sharedTop)) {
+  if (hid.delete(run.id)) OBJECTS.filter(c => c.parent === run.id).forEach(c => hid.add(c.id));
+}
+const hasVisibleCabinet = run => OBJECTS.some(c => c.parent === run.id && !hid.has(c.id));
 // Apartment rooms start hidden: a room not yet present in the saved visibility is hidden,
 // a new item follows its room (added to apartment.yaml later, it shows up wherever its room is shown)
 const seenApt = new Set(visibility.seen || []);
@@ -622,6 +635,7 @@ const extentOf = (room, w) => {                    // the room's reach in the wa
 const LIGHT_RANGE = { lumens: [50, 3000], lumens_m: [100, 3000], beam: [15, 120], illuminance: [5000, 110000], altitude: [3, 80],
   azimuth: [-85, 85], luminance: [300, 15000], overcast: [200, 10000], kelvin_overcast: [4000, 12000], reflectance: [0, 85] };
 const kelvinRange = it => it.type === 'sun' ? [2000, 7000] : it.type === 'sky' ? [4000, 12000] : [1800, 6500];
+const rackTravel = it => Math.max(0, it.depth - 16);
 const rangeOf = (it, k) => {
   if (!it.wall) return k === 'kelvin' ? kelvinRange(it) : LIGHT_RANGE[k] || [0, 1000];   // a container / the sun / the sky have no wall
   const w = edgeOf(it), L = w.L, ex = extentOf(roomById(it.room), w), PAD = 100, big = Math.max(L, ex.u1 - ex.u0, ex.t1 - ex.t0);
@@ -634,8 +648,10 @@ const rangeOf = (it, k) => {
     rails: [1, 80], rail_width: [.5, (it.type === 'slats' ? it.width : it.depth) / it.rails], rail_thickness: [.5, Math.min(it.width / 2, it.height)],
     leg: [0, Math.min(it.width, it.depth) / 2],
     corner_radius: [0, Math.max(0, it.floating ? Math.min(it.width, it.depth) : Math.min(it.width - it.board, it.depth - it.left_depth))],
+    door_angle: [0,90], upper_pull: [0,rackTravel(it)], lower_pull: [0,rackTravel(it)],
     drawer_pull: [0, Math.max(0, it.depth - 10)],
     shelves: [0, 30], board: [.5, 5], plinth: [0, 30],
+    door_tint: [0, 100], glass_thickness: [.4, 1.5],
     mullion: [10, it.width - 10], doors: [it.kitchen ? 1 : 0, 12], panel: [.5, it.depth], stand: [0, it.height - 10],
     ...LIGHT_RANGE, kelvin: kelvinRange(it),
     ...(it.type === 'shelf' ? { lumens_m: [0, 3000] } : {}),   // 0 = the shelf lights are off
@@ -670,6 +686,12 @@ function step(from, to) {
 // patch = { field: value }: a field set by hand replaces its link / inheritance by the number; the edited fields are limited
 // first, the others (own numbers only) then give way (e.g. a wider item moves along the wall)
 function applyPatch(it, patch) {
+  if (it.type === 'dishwasher') {
+    if (patch.upper_pull > 0 || patch.lower_pull > 0) patch.door_angle = 90;
+    else if (patch.door_angle >= 90 && it.door_angle < 90)
+      patch.upper_pull = patch.lower_pull = rackTravel(it);
+    if (patch.door_angle < 90) patch.upper_pull = patch.lower_pull = 0;
+  }
   Object.assign(it.def, patch); resolveAll();
   const ks = Object.keys(patch);
   [...ks, ...KEYS[kindOf(it)].filter(x => !ks.includes(x))].forEach(key => {
@@ -679,6 +701,15 @@ function applyPatch(it, patch) {
 }
 function setField(it, k, v) {
   record(it.id + '.' + k);
+  if (k === 'door_tint') {
+    const pane = pickables.find(m => m.userData.id === it.id && m.userData.doorTint != null);
+    if (pane) {
+      it.def[k] = it[k] = clamp(v, ...rangeOf(it, k));
+      pane.material.opacity = pane.userData.doorTint = it[k] / 100;
+      saveEdits(); refresh();
+      return;
+    }
+  }
   applyPatch(it, { [k]: ['rails', 'doors', 'shelves'].includes(k) ? Math.round(v) : v });
 }
 
@@ -925,6 +956,7 @@ function applySelection() {
   ROOMS.forEach(room => room.objects.forEach(o => {   // an object, or every object inside the selected container
     const w = edgeOf(o);
     if (!w || hid.has(o.id) || !underSel(o)) return;
+    if (sharedTop(o) && !hasVisibleCabinet(o)) return;
     if (cutawayObjects.has(o.id)) return outlineMeshes(o.id);    // the outline follows the visibility of its mesh
     const n0 = root.children.length;
     selectionBox(o, w); spin(o, w, n0);
@@ -1105,6 +1137,18 @@ function build() {
       return m;
     };
     const pal = palOf(o);
+    // A run owns the slab. The adjacent table covers the rest of the cabinets.
+    if (o.worktop_width != null) {
+      if (o.top && o.worktop_width > 0 && (!sharedTop(o) || hasVisibleCabinet(o))) {
+        pieces({x0: 0, x1: Math.min(o.worktop_width, o.width), t0: 0, t1: o.depth + 2,
+                z0: o.elevation + o.height, z1: o.elevation + o.height + o.top}, pal.worktop, .3);
+      }
+      if (sharedTop(o)) return;
+    }
+    if (o.type === 'dishwasher') {
+      if (o.top && !inRun(o)) box(o.depth + 2, o.elevation + o.height, o.top, pal.worktop, .3);
+      return placeDishwasher(o,w,pal);
+    }
     const style = variantOf(o);
     if (o.gloss && !o.kitchen) {                       // a glossy plain box (hob): its top face is a mirror too
       const g = localFrame(o, w), m = glassMirror(o, w, g, new THREE.PlaneGeometry(o.width * S, o.depth * S), 1024, o.depth / o.width);
@@ -1190,11 +1234,7 @@ function build() {
     if (o.wall_tile && room.wall_tile && body?.geometry?.type === 'BoxGeometry') {
       applyBoxWallTiles(body, o, w, room.wall_tile);
     }
-    if (o.top && o.worktop_width != null) {
-      // The adjacent table supplies the rest of the work surface.
-      pieces({x0: 0, x1: clamp(o.worktop_width, 0, o.width), t0: 0, t1: o.depth + 2,
-              z0: o.elevation + o.height, z1: o.elevation + o.height + o.top}, pal.worktop, .3);
-    } else if (o.top) box(o.depth + 2, o.elevation + o.height, o.top, pal.worktop, .3);   // countertop, 2 cm front overhang
+    if (o.top && o.worktop_width == null && !inRun(o)) box(o.depth + 2, o.elevation + o.height, o.top, pal.worktop, .3);   // countertop, 2 cm front overhang
     if (o.kitchen === true && !swings) {             // kitchen: panel = a plain board in the carcass colour, no front
       // front panel (1.8 cm), 2 mm smaller than the body all round, so a thin carcass edge shows, 1 mm proud of it.
       // facade_side: front (default, the room side) | start / end (the side facing the wall's first / second corner,
@@ -1850,6 +1890,66 @@ function shelfBoardGeometry(width, depth, thickness, radius, surface) {
 }
 
 // A single right-hinged glass door covers the top compartments. Keep its face flush.
+function clearGlass(opacity, color = 0xd8f4f1) {
+  return new THREE.MeshPhysicalMaterial({ color, transparent: true, opacity, depthWrite: false,
+    roughness: .025, ior: 1.52, clearcoat: 1, clearcoatRoughness: .015, envMapIntensity: 2.2 });
+}
+
+function shelfTableware(g, o, floor, scale, row) {
+  const group = new THREE.Group();
+  group.position.y = floor * S;
+  group.scale.setScalar(scale * S);
+  g.add(group);
+  const piece = (geo, mat, x, y, z) => {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    mesh.userData.id = o.id;
+    mesh.castShadow = !mat.transparent;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    pickables.push(mesh);
+    return mesh;
+  };
+  const turned = profile => new THREE.LatheGeometry(profile.map(p => new THREE.Vector2(...p)), 48);
+  if (!row) {
+    const cup = turned([[0,0],[2.6,0],[2.7,.5],[3.3,.9],[3.9,2],[4.25,4],[4.4,7],
+      [4.25,7.1],[4.1,7],[3.95,4],[3.6,2.2],[3,1.3],[2,.9],[0,.9]]);
+    const plate = turned([[0,0],[3,0],[3.2,.2],[5,.35],[7,1.15],[7,1.4],[6.6,1.4],[5,.8],[3,.5],[0,.5]]);
+    const handle = new THREE.TubeGeometry(new THREE.CubicBezierCurve3(
+      new THREE.Vector3(4,5.8,0), new THREE.Vector3(8,6.8,0),
+      new THREE.Vector3(7,2,0), new THREE.Vector3(3.7,1.9,0)), 24, .43, 10);
+    for (const z of [-7, 8]) for (const x of [-9, 9]) {
+      const glaze = new THREE.MeshPhysicalMaterial({ color: z < 0 ? 0x819589 : 0xfff3de,
+        roughness: .22, clearcoat: .8 });
+      piece(plate, glaze, x, 0, z);
+      piece(cup, glaze, x, .5, z);
+      piece(handle, glaze, x, .5, z).rotation.y = x < 0 ? Math.PI : 0;
+    }
+    return;
+  }
+  const tall = row % 2 === 0;
+  const bowl = tall ? [[1.6,10],[2.45,13],[2.95,18],[2.7,24],[2.57,24],[2.82,18],[2.32,13],[1.47,10]]
+    : [[2.7,10],[4.2,11.5],[4.65,14],[4.45,16],[3.45,20.5],[3.32,20.5],[4.32,16],[4.52,14],[4.07,11.5],[2.57,10]];
+  const goblet = turned([[0,0],[3.6,0],[3.6,.17],[1,.5],[.45,.8],[.28,1.5],[.28,8],
+    [.65,9],...bowl,[.65,9.35],[0,9.3]]);
+  const lip = new THREE.TorusGeometry(tall ? 2.64 : 3.39, .075, 8, 48);
+  const crystal = clearGlass(.055, 0x89aca9), rim = clearGlass(.46, 0x527972);
+  // Keep the centre clear while catching the light at grazing angles and highlights.
+  crystal.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float grazing = 1.0 - abs(dot(normal, normalize(vViewPosition)));
+      diffuseColor.a += 0.48 * pow(grazing, 2.0)
+        + 0.55 * smoothstep(0.45, 2.5, max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)));
+      #include <opaque_fragment>
+    `);
+  };
+  for (const x of (tall ? [-15,-5,5,15] : [-13,0,13])) {
+    const z = Math.abs(x) > 10 ? 3 : 6;
+    piece(goblet, crystal, x, 0, z);
+    piece(lip, rim, x, tall ? 24 : 20.5, z).rotation.x = Math.PI / 2;
+  }
+}
+
 function shelfDoor(g, o, bottom, top, depth, thickness) {
   const width = o.width - .4, height = top - bottom - .4;
   if (width <= 0 || height <= 0) return;
@@ -1863,10 +1963,22 @@ function shelfDoor(g, o, bottom, top, depth, thickness) {
     lbox(hinge, o, rim, height, thickness, (-width + side * (width - rim)) / 2, 0, -thickness / 2, metal);
     lbox(hinge, o, width - 2 * rim, rim, thickness, -width / 2, side * (height - rim) / 2, -thickness / 2, metal);
   }
-  const glass = new THREE.MeshPhysicalMaterial({color: 0xc1d4da, transparent: true, opacity: .19,
-    roughness: .05, envMapIntensity: 1.5, depthWrite: false});
+  const tint = clamp((o.door_tint ?? 0) / 100, 0, 1);
+  const glass = clearGlass(tint, 0x100b08);
+  glass.envMapIntensity = .35;
   const pane = lbox(hinge, o, width - 2 * rim, height - 2 * rim, .4, -width / 2, 0, -thickness / 2, glass);
   pane.castShadow = false;
+  pane.userData.doorTint = tint;
+  pane.renderOrder = 3;
+  const reflection = glassMirror(o, null, hinge,
+    new THREE.PlaneGeometry((width - 2 * rim) * S, (height - 2 * rim) * S),
+    384, height / width, new THREE.Color(0xffffff));
+  reflection.position.copy(pane.position);
+  reflection.position.z += .21 * S;
+  reflection.userData.paneReflection = true;
+  reflection.material.transparent = true;
+  reflection.material.depthWrite = false;
+  reflection.renderOrder = 4;
 }
 
 function placeShelf(o, w, picked) {
@@ -1884,8 +1996,16 @@ function placeShelf(o, w, picked) {
   const edge = covered || open ? 0 : E;
   // On the open side the shelf boards extend all the way to the outside edge.
   const span = o.floating ? W : open ? W - b : iw, cx = open && !o.floating ? -b / 2 : 0;
-  if (!o.floating) lbox(g, o, b, Hh, D, (W - b) / 2, Hh / 2, 0, car, edge);
-  if (!open) lbox(g, o, b, Hh, D, -(W - b) / 2, Hh / 2, 0, car, edge);
+  // Map local X to the wall direction before choosing the finished side.
+  const sidePanel = sign => {
+    const panel = lbox(g, o, b, Hh, D, sign * (W - b) / 2, Hh / 2, 0, car, edge);
+    if (o.facade_side !== (sign * g.userData.su < 0 ? 'start' : 'end')) return;
+    const front = palOf(o), texture = frontTexture(front);
+    panel.material = new THREE.MeshStandardMaterial({ color: front.facade, roughness: frontRoughness(front) });
+    if (texture) applyCabinetTexture(panel, texture, [0, 1, 2, 3, 4, 5], front.facade);
+  };
+  if (!o.floating) sidePanel(1);
+  if (!open) sidePanel(-1);
   if (!o.floating && !covered) lbox(g, o, span, b, D, cx, Hh - b / 2, 0, car, edge);
   const surface = pal ? frontTexture(pal) : R.cabinet_materials?.[variantOf(o).surface_material];
   const radius = clamp(o.corner_radius ?? 0, 0, Math.min(span, D - left));
@@ -1903,11 +2023,21 @@ function placeShelf(o, w, picked) {
   if (!open && ih > 0) lbox(g, o, iw, ih, back, 0, (z0 + z1) / 2, -D / 2 + back / 2, inn, edge);      // back panel
   const n = Math.min(Math.max(0, Math.round(o.shelves ?? 4)), Math.floor(ih / (b + 2))), sd = D - back;
   const step = (ih - n * b) / (n + 1), under = [];                                          // compartment height; undersides of the boards
+  const glassShelf = !open && o.glass_thickness > 0;
+  const th = glassShelf ? Math.min(b, o.glass_thickness) : b;
   for (let i = 1; i <= n; i++) {
     const y = z0 + i * step + (i - 1) * b;
     if (open) board(y + b / 2, o.floating ? car : inn);
+    else if (glassShelf) {
+      const cy = y + b / 2;
+      lbox(g, o, iw, th, sd, 0, cy, back / 2, clearGlass(.23)).castShadow = false;
+      lbox(g, o, iw, th, .04, 0, cy, D / 2, clearGlass(.48, 0x467b72)).castShadow = false;
+      const pin = new THREE.MeshStandardMaterial({color: 0x999997, metalness: .8, roughness: .28});
+      for (const side of [-1,1]) for (const end of [-1,1])
+        lbox(g, o, .9, .5, 1, side * (iw - .9) / 2, cy - th / 2 - .25, back / 2 + end * sd * .36, pin);
+    }
     else lbox(g, o, iw, b, sd, 0, y + b / 2, back / 2, inn, edge);
-    under.push(y);
+    under.push(y + (b - th) / 2);
   }
   under.push(z1);
   if (!o.floating && open && step > 0) for (const y of under) {
@@ -1915,6 +2045,7 @@ function placeShelf(o, w, picked) {
     lbox(g, o, iw, step, back, 0, y - step / 2, (back - D) / 2, inn);
   }
   if (surface) for (const mesh of g.children) {
+    if (mesh.material !== car && mesh.material !== inn) continue;
     const tint = pal ? pal.facade : mesh.material === car ? o.color : o.inner;
     if (mesh.geometry === rounded) mesh.material = cabinetMaterial(surface, tint);
     else applyCabinetTexture(mesh, surface, [0, 1, 2, 3, 4, 5], tint);
@@ -1923,7 +2054,13 @@ function placeShelf(o, w, picked) {
     const first = o.glazed_rows === "all" ? 0 : Math.max(0, under.length - o.glazed_rows);
     shelfDoor(g, o, first ? under[first - 1] : pl, Hh, D, doorDepth);
   }
-  if (o.decor) {
+  if (o.decor === 'tableware') {
+    under.forEach((ceiling, i) => {
+      const floor = i ? under[i - 1] + th : z0;
+      const scale = Math.min(1, iw / 40, sd / 31, (ceiling - floor) / 26);
+      if (scale > 0) shelfTableware(g, o, floor, scale, i);
+    });
+  } else if (o.decor) {
     const scale = o.decor === 'books-pottery'
       ? Math.min(iw / 62, sd / 22, step / 32)
       : Math.min(iw / 42, sd / 26, step / 36);
@@ -1936,7 +2073,7 @@ function placeShelf(o, w, picked) {
     }
   }
   const lm = o.lumens_m ?? 0;
-  if (lm > 0 && iw > 1) under.forEach(y => {
+  if (lm > 0 && iw > 1) (glassShelf ? [z1] : under).forEach(y => {
     const dw = 1.2, lensMat = new THREE.MeshStandardMaterial({ color: 0xf4f2ec, roughness: .4, emissive: 0xffffff, emissiveIntensity: 0 });
     const lens = new THREE.Mesh(new THREE.PlaneGeometry(iw * S, dw * S), lensMat);
     lens.rotation.x = Math.PI / 2; lens.position.set(0, (y - .05) * S, (D / 2 - 3) * S); lens.userData.id = o.id;   // faces down
@@ -2047,6 +2184,103 @@ function placeTable(o, w, picked) {
 // ---------- objects drawn in a local frame: x = to the right of someone facing the wall, y = up, z = into the room ----------
 // The frame's origin is the centre of the object's footprint at its elevation. `su` = +1 / -1: local x runs along / against the
 // wall's direction (from its first corner), depending on which way round the room's outline goes.
+function placeDishwasher(o, w, pal) {
+  // Local centimetres. The origin is the hinge, with +Z towards the aisle.
+  const frame = localFrame(o, w), tub = new THREE.Group();
+  frame.add(tub);
+  const W = o.width, D = o.depth - 5.5, H = o.height - o.toe - .6;
+  tub.position.set(0, (o.toe + .3) * S, (D - o.depth / 2) * S);
+  const material = (color, metalness = 0, roughness = .4) =>
+    new THREE.MeshStandardMaterial({color, metalness, roughness});
+  const steel = material(0xb8c0c5, .68, .32), rim = material(0xd4dadd, .55);
+  const dark = material(0x252a2e), plastic = material(0x626d76), wire = material(0xabb4bc, .32);
+  const mesh = (group, geometry, mat, x, y, z) => {
+    const m = new THREE.Mesh(geometry.scale(S, S, S), mat);
+    m.position.set(x*S, y*S, z*S);
+    m.castShadow = m.receiveShadow = true;
+    m.userData.id = o.id;
+    group.add(m); pickables.push(m);
+    return m;
+  };
+  const box = (group, mat, x,y,z, a,b,c) => mesh(group, new THREE.BoxGeometry(a,b,c), mat, x,y,z);
+  const disc = (group, mat, x,y,z, r,h) => mesh(group, new THREE.CylinderGeometry(r,r,h,32), mat,x,y,z);
+  const side = W/2 - 2.5;
+  box(tub, material(pal.carcass), 0,-o.toe/2-.3,-D/2-.5, W,o.toe,D-1);
+  box(tub, steel, 0,H/2,-D+2, W-.4,H,2);
+  for (const y of [1,H-1]) box(tub, steel, 0,y,-D/2, W-.4,2,D-2);
+  for (const sign of [-1,1]) {
+    box(tub, steel, sign*(W/2-1.35),H/2,-D/2, 2.3,H-4,D-2);
+    box(tub, dark, sign*(side+1),H/2,-.55, 2,H,.9);
+    for (const y of [6, H*.46]) box(tub, rim, sign*(side-.8),y,-D/2, 1.6,1,D-1);
+  }
+  box(tub, dark, 0,H-1,-.55, W-5,2,.9);
+  disc(tub, dark, 0,2.2,-D/2, 8,.4);
+  box(tub, plastic, 0,3.3,-D/2, W*.68,1.3,3).rotation.y = .35;
+  disc(tub, rim, 0,4,-D/2, 2.7,1.2);
+
+  const door = new THREE.Group();
+  tub.add(door);
+  const angle = clamp(o.door_angle,0,90);
+  door.rotation.x = angle * Math.PI / 180;
+  // Sliding hinge raises the inner tracks to the lower wheels at full opening.
+  door.position.y = 6.5 * (1 - Math.cos(door.rotation.x)) * S;
+  const face = box(door, material(pal.facade,0,frontRoughness(pal)), 0,H/2,4.7, W-.4,H,1.8);
+  const oak = frontTexture(pal);
+  if (oak) applyCabinetTexture(face, oak, [0,1,2,3,4,5], pal.facade);
+  box(door, steel, 0,H/2,2.25, W-1,H,3.1);
+  box(door, rim, 0,H/2,.55, W-4,H-3,.35);
+  for (const sign of [-1,1]) box(door, steel, sign*(side-.8),H/2,.2, 1.6,H-1,.4);
+  // Detergent hatch, rinse aid cap and controls on the top edge.
+  box(door, plastic, 0,H*.72,-.35, 21,8,1.6);
+  box(door, dark, -3,H*.72,-1.3, 12,6,.4);
+  for (let j=-2;j<=2;j++) box(door, plastic, -3+j*1.8,H*.72,-1.6, .35,5,.25);
+  disc(door, dark, 6.5,H*.72,-1.4, 2.5,.7).rotation.x = Math.PI/2;
+  box(door, dark, 0,H+.03,2.2, W-3,.06,2.8);
+  for (const x of [-22,-16,-11,-6,13,18,23]) disc(door, rim, x,H+.1,2.2,.65,.1);
+  box(door, material(0x86d9ec), 3,H+.1,2.2, 4,.08,.6);
+
+  function basket(y, pull, upper) {
+    const rack = new THREE.Group(), a = side-2.1, length = D-9, h = upper ? 12 : 10;
+    tub.add(rack);
+    const travel = angle === 90 ? clamp(pull,0,rackTravel(o)) : 0;
+    rack.position.set(0,y*S,(travel-3)*S);
+    const rods = [];
+    function rod(x,y,z, X,Y,Z,r=.18) {
+      const direction = new THREE.Vector3(X-x,Y-y,Z-z);
+      const g = new THREE.CylinderGeometry(r,r,direction.length(),8);
+      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0), direction.normalize()));
+      rods.push(g.translate((x+X)/2,(y+Y)/2,(z+Z)/2));
+    }
+    for (const level of [0,h*.55,h]) {
+      for (const z of [0,-length]) rod(-a,level,z,a,level,z,.27);
+      for (const x of [-a,a]) rod(x,level,0,x,level,-length,.27);
+    }
+    for (let i=0;i<=16;i++) {
+      const x = a*(i/8-1);
+      rod(x,0,0,x,0,-length);
+      for (const z of [0,-length]) rod(x,0,z,x,h,z);
+    }
+    for (let i=1;i<15;i++) {
+      const z = -length*i/15;
+      rod(-a,.32,z,a,.32,z);
+      for (const x of [-a,a]) rod(x,0,z,x,h,z);
+      for (const x of [-.78,-.39,.15,.56]) rod(x*a,.32,z,x*a+2,upper?9:14,z);
+    }
+    mesh(rack, mergeGeometries(rods), wire,0,0,0);
+    box(rack, dark, 0,h,0, 17,2,1.5);
+    box(rack, rim, 0,h,.8, 13,.45,.2);
+    for (const s of [-1,1]) {
+      if (upper) {
+        box(tub, plastic, s*(side-1),y-1.8,-length/2-3+travel/2, 1.6,.6,length);
+        box(rack, steel, s*(side-1),-1.25,-length/2, 1.5,.5,length);
+      }
+      for (const z of [-5,-length+5]) disc(rack, plastic, s*(side-1),0,z, 1.5,1.2).rotation.z = Math.PI/2;
+    }
+  }
+  basket(8,o.lower_pull,false);
+  basket(H*.46+2,o.upper_pull,true);
+}
+
 function localFrame(o, w) {
   const up = new THREE.Vector3(0, 1, 0), inward = new THREE.Vector3(-w.nx, 0, w.ny), right = new THREE.Vector3(w.ny, 0, w.nx);
   const g = new THREE.Group();
@@ -2075,18 +2309,19 @@ const SCREEN_TINT = .12;                                               // share 
 const screenColor = new THREE.Color().setRGB(SCREEN_TINT, SCREEN_TINT, SCREEN_TINT * 1.05);
 const SCREEN_SHADER = {
   name: 'ScreenGlass',
-  uniforms: { ...Reflector.ReflectorShader.uniforms, flatMirror: { value: false } },
+  uniforms: { ...Reflector.ReflectorShader.uniforms, flatMirror: { value: false }, reflectivity: { value: 1 } },
   vertexShader: Reflector.ReflectorShader.vertexShader,
   fragmentShader: `
     uniform vec3 color;
     uniform sampler2D tDiffuse;
     uniform bool flatMirror;
+    uniform float reflectivity;
     varying vec4 vUv;
     #include <logdepthbuf_pars_fragment>
     void main() {
       #include <logdepthbuf_fragment>
       vec3 reflection = flatMirror ? vec3(0.55) : texture2DProj( tDiffuse, vUv ).rgb;
-      gl_FragColor = vec4( reflection * color, 1.0 );
+      gl_FragColor = vec4( reflection * color, reflectivity );
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
@@ -2104,6 +2339,8 @@ function glassMirror(o, w, frame, geo, px, h2w, color = screenColor) {
   let blank = false;                                                   // the target holds no stale reflection (orthographic camera)
   mirror.onBeforeRender = (r, sc, cam) => {
     if (sc.overrideMaterial || mirrorBusy) return;                     // not again for the AO depth / normal passes, nor inside another mirror
+    if (mirror.userData.paneReflection)
+      mirror.material.uniforms.reflectivity.value = cam.isOrthographicCamera ? 0 : .14;
     mirror.material.uniforms.flatMirror.value = cam.isOrthographicCamera && o.type === 'mirror';
     if (cam.isOrthographicCamera) {
       if (!blank) { const was = r.getRenderTarget(); r.setRenderTarget(mirror.getRenderTarget()); r.clear(); r.setRenderTarget(was); blank = true; }
@@ -2518,11 +2755,22 @@ let ao = ui.ao ?? !matchMedia('(max-width: 700px)').matches;   // AO is heavy fo
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 }));
 const renderPass = new RenderPass(scene, camera);
 const gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
-// soft contact shadow: radius in metres, samples bunched toward the point, no extra contrast, 85 % strength
-// (was radius .35 / scale 1.3 / full strength: a wide halo, up to 95 % dark in corners; now ~half as wide, ≤ 70 %)
-gtao.updateGtaoMaterial({ radius: .25, distanceExponent: 1.3, thickness: 1, scale: 1 });
+// GTAO projects the search radius onto the image. Limit the depth gap separately (metres).
+const contactRadius = .22;
+gtao.updateGtaoMaterial({ radius: contactRadius, thickness: contactRadius, distanceExponent: 1.6, scale: 1 });
+// Three r187 weights both horizon directions by step index. Fade by the actual 3D
+// distance too, so crossing the depth limit as the camera moves has no hard edge.
+const horizonWeight = 'mix(1., 2. / float(j + 2), distanceFallOff)';
+const aoShader = gtao.gtaoMaterial.fragmentShader;
+if (aoShader.split(horizonWeight).length === 3) {
+  gtao.gtaoMaterial.fragmentShader = aoShader.replaceAll(horizonWeight,
+    horizonWeight + ' * (1. - smoothstep(0.2 * radiusToUse, radiusToUse, length(viewDelta)))');
+} else {
+  console.warn('GTAO shader changed. Using the depth limit without 3D distance fading.');
+}
 gtao.blendIntensity = .85;
-gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
+// Blur within a surface. depthPhi measures distance from its tangent plane in metres.
+gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: .025, normalPhi: 3, radius: 5, rings: 2, samples: 16 });
 composer.addPass(renderPass); composer.addPass(gtao); composer.addPass(new OutputPass());
 
 // ---------- camera modes ----------
@@ -2808,11 +3056,15 @@ btn('bcollapse').onclick = () => nodeOf.forEach(n => { n.expanded = false; });
 const LABELS = { height: 'Высота', depth: 'Глубина', top: 'Столешница', elevation: 'Высота от пола', gap: 'От стены, вглубь комнаты', width: 'Ширина',
   lumens: 'Световой поток', lumens_m: 'Световой поток на метр', illuminance: 'Освещённость', altitude: 'Высота над горизонтом', azimuth: 'Сбоку от окна',
   luminance: 'Яркость неба', overcast: 'Яркость неба в пасмурный день', kelvin_overcast: 'Цветовая температура в пасмурный день', reflectance: 'Отражение поверхностей', kelvin: 'Цветовая температура', beam: 'Угол луча' };
-const UNITS = { rails: 'шт', doors: 'шт', shelves: 'шт', rotation: '°', beam: '°', lumens: 'лм', lumens_m: 'лм/м', kelvin: 'K', illuminance: 'лк', altitude: '°', azimuth: '°', luminance: 'кд/м²', overcast: 'кд/м²', kelvin_overcast: 'K', reflectance: '%' }, STEPS = { rails: 1, doors: 1, shelves: 1, board: .1, rotation: 5, beam: 5, lumens: 10, lumens_m: 10, kelvin: 100, illuminance: 1000, altitude: 1, azimuth: 1, luminance: 100, overcast: 100, kelvin_overcast: 100, reflectance: 1 };
+const UNITS = { door_tint: '%', door_angle: '°', rails: 'шт', doors: 'шт', shelves: 'шт', rotation: '°', beam: '°', lumens: 'лм', lumens_m: 'лм/м', kelvin: 'K', illuminance: 'лк', altitude: '°', azimuth: '°', luminance: 'кд/м²', overcast: 'кд/м²', kelvin_overcast: 'K', reflectance: '%' }, STEPS = { door_tint: 1, glass_thickness: .1, rails: 1, doors: 1, shelves: 1, board: .1, rotation: 5, beam: 5, lumens: 10, lumens_m: 10, kelvin: 100, illuminance: 1000, altitude: 1, azimuth: 1, luminance: 100, overcast: 100, kelvin_overcast: 100, reflectance: 1 };
 const sections = it => it.kind ? [
   ['Положение', [['position', `От угла ${it.wall.split('-')[0]}`]]],
   ['Размер', [['width', 'Ширина'], ['height', 'Высота'], ...(it.kind === 'window' ? [['sill', 'Подоконник от пола']] : [])]],
   ...(it.kind === 'window' && it.mullion != null ? [['Импост', [['mullion', `От края окна у угла ${it.wall.split('-')[0]}`]]]] : []),
+] : sharedTop(it) ? [
+  ['Секция', [['position', 'От угла ' + it.wall.split('-')[0]]]],
+] : inRun(it) ? [
+  ['Размер подсекции', [['width', 'Ширина']]],
 ] : isGroup(it) ? [
   ['Задано для вложенных объектов', Object.keys(it.def).filter(k => !FRONT_FIELDS.includes(k) && !PAL.some(([c]) => c === k)).map(k => [k, LABELS[k] || it.params[k]?.label || k])],
 ] : it.type === 'sun' ? [
@@ -2836,6 +3088,8 @@ const sections = it => it.kind ? [
   ['Размер', [['width', 'Диаметр'], ['height', it.pendant ? 'Высота плафона' : 'Высота рамки']]],
   ['Параметры света', [['lumens', 'Световой поток'], ['kelvin', 'Цветовая температура'], ['beam', 'Угол луча']]],
 ] : [
+  ...(it.params?.door_tint ? [['Стекло', [['door_tint', it.params.door_tint.label]]]] : []),
+  ...(it.type === 'dishwasher' ? [['Дверца и корзины', ['door_angle','upper_pull','lower_pull'].map(k => [k,it.params[k].label])]] : []),
   ['Положение', [['position', `Вдоль стены, от угла ${it.wall.split('-')[0]}`], ['gap', 'От стены, вглубь комнаты'], ['elevation', 'Высота от пола'], ['rotation', 'Поворот (по часовой, сверху)']]],
   ['Размер', it.type === 'slats' ? [['width', 'Длина перегородки'], ['depth', 'Толщина рейки'], ['height', 'Высота']]
     : [['width', 'Ширина'], ['depth', 'Глубина'], ['height', 'Высота'], ...(it.top != null ? [['top', 'Столешница']] : [])]],
@@ -2915,6 +3169,13 @@ function renderEditor() {
       refresh();
     });
     btn('fields').append(select);
+  }
+  if (it.type === 'dishwasher') {
+    const toggle = el('sl-button', '', 'Открыть дверцу');
+    toggle.id = 'dishwasher-toggle';
+    toggle.size = 'small';
+    toggle.onclick = () => setField(it, 'door_angle', it.door_angle === 90 ? 0 : 90);
+    btn('fields').append(toggle);
   }
   if (swingCabinet(it)) {
     const checkbox = el('sl-checkbox', '', it.glazed_rows ? 'Открыть стеклянную дверцу' : 'Открыть дверцы');
@@ -3078,6 +3339,8 @@ function refresh() {
   const it = byId(sel);
   if (it) {
     const o = origById[it.id], diff = k => JSON.stringify(it.def[k]) !== JSON.stringify(o.def[k]);
+    if (it.type === 'dishwasher' && btn('dishwasher-toggle'))
+      btn('dishwasher-toggle').textContent = it.door_angle === 90 ? 'Закрыть дверцу' : 'Открыть дверцу';
     Object.entries(inputs).forEach(([k, { num, rng }]) => {
       [rng.min, rng.max] = rangeOf(it, k); rng.value = it[k];       // limits depend on the other fields
       if (num !== document.activeElement) num.value = r1(it[k]);
@@ -3088,12 +3351,14 @@ function refresh() {
     if (cinputs.color) { cinputs.color.value = it.color || models[it.model]?.base || '#c9b8a6'; cinputs.color.classList.toggle('mod', diff('color')); }
     btn('eundo').hidden = !Object.keys({ ...inputs, ...cinputs }).some(diff);
     const w = edgeOf(it);
-    btn('ehint').textContent = (w ? `Координаты отсчитываются от стены ${it.wall} (${r1(w.L)} см).` : '')
-      + (isGroup(it) ? 'Группа без своей формы. Что задано здесь, наследуют вложенные объекты, у которых это поле не задано.' : '')
+    btn('ehint').textContent = (w && !sharedTop(it) && !inRun(it) ? `Координаты отсчитываются от стены ${it.wall} (${r1(w.L)} см).` : '')
+      + (sharedTop(it) ? `Общая ширина — ${r1(it.width)} см. Столешница доходит до стола.`
+        : inRun(it) ? `Общая ширина — ${r1(byId(it.parent).width)} см. Высота и глубина задаются в группе «Нижняя часть».`
+        : isGroup(it) ? 'Группа без своей формы. Что задано здесь, наследуют вложенные объекты, у которых это поле не задано.' : '')
       + (it.kind || isGroup(it) || !it.wall ? '' : '\nШирина — вдоль стены, глубина — от стены в комнату.')
       + (ENV_HINT[it.type] || '')
       + (roomById(it.room).main ? '' : '\nРазмеры по плану застройщика (±10–15 см) — уточните рулеткой.')
-      + (Object.keys(it.link).some(k => it.link[k]) ? '\n🔗 — значение выведено из формулы или родителя; замок переключает на ручное.' : '')
+      + (Object.keys(inputs).some(k => it.link[k]) ? '\n🔗 — значение выведено из формулы или родителя; замок переключает на ручное.' : '')
       + (it.err ? `\n⚠ ${it.err}` : '');
   }
   syncGizmo();
@@ -3115,7 +3380,7 @@ btn('eundo').onclick = () => resetItems([byId(sel)]);
 const SNAP = 45;                                                                       // degrees
 function syncGizmo() {
   const it = byId(sel), w = it && !wallRow(sel) && edgeOf(it);
-  if (!w || !gizmoMode || (it.kind ? hid.has(shellId(MAIN)) : hid.has(it.id))) { tc.detach(); return; }
+  if (!w || inRun(it) || sharedTop(it) || !gizmoMode || (it.kind ? hid.has(shellId(MAIN)) : hid.has(it.id))) { tc.detach(); return; }
   const u = it.position + it.width / 2, t = it.kind ? 0 : it.gap + it.depth / 2;       // openings sit in the wall line
   const z = it.kind ? (it.sill || 0) + it.height / 2 : it.elevation + it.height / 2;
   const turn = gizmoMode === 2;
