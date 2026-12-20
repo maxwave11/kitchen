@@ -1,0 +1,628 @@
+# APARTMENT (Maxim) - 2-room flat, 56.48 m² total / 55.29 m² without the loggia
+# Source: developer's plan docs/apartment-plan.png (areas on the plan are official).
+
+total_area_m2: 56.48
+living_area_m2: 23.20      # both bedrooms
+
+cabinet_materials:
+  sand-limestone:
+    tintable: true
+    base_color: "#c5b19a"
+    image: assets/textures/sand-limestone.jpg
+    width: 200
+    height: 66
+    roughness: 0.78
+  bathroom-oak:
+    base_color: "#b59c7d"
+    image: assets/textures/bathroom-oak.jpg  # from sources/wood.png, grain runs vertically
+    width: 100
+    height: 160
+    roughness: 0.55
+
+# -----------------------------------------------------------
+# LAYOUT
+# -----------------------------------------------------------
+# The kitchen-living room is the only room modelled in detail (rooms/kitchen-living.yaml).
+# Every other room is CONTEXT for its 3D viewer: walls, floors and the big furniture, drawn
+# around the kitchen and hidden by default (the eye icons in the viewer's tree show them).
+#
+# All coordinates below are in the KITCHEN's frame: origin = kitchen corner A, X = "east"
+# (along kitchen wall A-B), Y = "north" (along B-C), cm. On the plan image that is:
+# X = up, Y = left. The plan is not exactly to scale: it was fitted so the kitchen matches
+# Maxim's measurements (536.2 x 306.1 cm), the rest is read off the plan, about ±10-15 cm.
+# Plan areas vs the fitted outlines: corridor 9.66 / 9.91, bedroom 13.15 / 12.42,
+# bedroom 10.05 / 10.70, WC 1.45 / 1.29. Bathroom measured separately: 287 x 156 cm before boxes (4.48 m²).
+#
+#   X ↑ (east)
+#        +-----------------------------+
+#        |  loggia 3.98                |
+#        +----------------+------------+
+#        |  bedroom 13.15              |
+#        |                             |
+#        +------+---door--+-----+------+
+#        | WC   |  corridor 9.66 |hall unit
+#        +------+                entrance door →
+#        |vent  |wardrobe+------------+--------+
+#        +------+--door--+  corridor  | bathroom
+#        |                | branch     | 4.01
+#        |  KITCHEN-LIVING +--door-----+--------+
+#        |  16.97          |  bedroom 10.05      |
+#        |  (C-D left,     |                     |
+#        |   A-B right)    |                     |
+#        +-----------------+---------------------+   ← Y (north) to the left
+#        D   window      A      window
+#
+#  adjacencies (kitchen wall ids):
+#    kitchen B-C (door-1)  -> corridor
+#    kitchen A-B           -> corridor branch (X 350..536) and bedroom 10.05 (X 0..337)
+
+# -----------------------------------------------------------
+# 3D CONTEXT for tools/room3d/build_room_3d.py (frame: kitchen-living)
+#   floor:  polygon [[x, y], ...]; floor_color: "#rrggbb" (tiles), none = laminate like the kitchen
+#   walls:  [x0, y0, x1, y1]          full-height wall box (any two opposite corners)
+#           [x0, y0, x1, y1, z0, z1]  partial box: lintel over a door, wall under a window
+#   glass:  [x0, y0, x1, y1, z0, z1]  window / balcony door pane
+#   objects: furniture, doors, boxes - the SAME format as `objects:` in rooms/kitchen-living.yaml, every room alike.
+#           An object stands against a wall of its room: the outline of `floor` gives the walls A-B, B-C, ...
+#           (corner A = first point of `floor`; the corners are listed in a comment above each `objects:`).
+#             wall      wall id, e.g. D-A
+#             position  cm along that wall, from its first corner (D) to the object's near edge
+#             gap       cm from the wall plane into the room (default 0; < 0 = behind / inside the wall, e.g. a door leaf)
+#             width     cm ALONG the wall        depth  cm AWAY from the wall        height  cm
+#             elevation cm above the floor (default 0), color "#rrggbb", label, group (optional tree folder)
+#           Size is ALWAYS width x depth x height - never "along X / along Y". Same optional fields as the kitchen's
+#           objects: top, type: table | portal, model, cutout, kitchen (see tools/room3d/README.md).
+#           Inheritance: `parent:` (a `type: group` object) gives its height / depth / elevation / gap / top to children that
+#           do not set them; any number may be a link "=other-id.height + 5" (README, "Контейнеры, наследование и ссылки").
+#           The old x / y / sx / sy / against / items: are rejected by the build.
+# -----------------------------------------------------------
+frame: kitchen-living
+height: 270
+rooms:
+  - id: corridor
+    name: "Коридор"
+    area_m2: 9.66
+    floor: [[350, -12], [350, -134.5], [623, -134.5], [623, -37], [809, -37], [809, 181.5],
+            [548.2, 181.5], [548.2, -12]]
+    walls:
+      - [741.5, -37, 809, -60.5]              # east wall, next to the entrance door
+      - [623, -37, 649, -60.5]                # stub between bathroom and entrance door
+      - [649, -37, 741.5, -60.5, 210, 270]    # lintel over the entrance door
+      - [548.2, 296, 801, 334]                # outer wall behind the ventilation and the WC
+    # corners of `floor` = A, B, C... in order; wall A-B runs from corner A to B; gap < 0 = behind the wall plane
+    # A=(350, -12)  B=(350, -134.5)  C=(623, -134.5)  D=(623, -37)  E=(809, -37)  F=(809, 181.5)  G=(548.2, 181.5)  H=(548.2, -12)
+    objects:
+      - id: wardrobe
+        label: "Шкаф (вдоль стены туалета)"
+        wall: F-G
+        position: 80.8
+        width: 180
+        depth: 60
+        height: 240
+        color: "#3b2e28"
+      - id: hall-unit
+        label: "Прихожая (вешалка, зеркало, тумба)"
+        wall: E-F
+        position: 2
+        width: 95
+        depth: 35
+        height: 200
+        color: "#4a3a30"
+      - id: entrance-door
+        label: "Входная дверь"
+        wall: D-E
+        position: 28
+        gap: -23
+        width: 88.5
+        depth: 6
+        height: 205
+        color: "#3a2a22"
+
+  - id: wc
+    name: "Туалет"
+    area_m2: 1.45
+    floor_color: "#c9c6c0"
+    floor: [[675, 194], [801, 194], [801, 296], [675, 296]]
+    walls:
+      - [548.2, 181.5, 740, 194]              # one solid wall from the kitchen to the WC door (740..801)
+      - [740, 181.5, 801, 194, 210, 270]      # lintel over the WC door
+      - [665, 194, 675, 296]                  # wall between the toilet and the ventilation box
+      - [801, 182.5, 809, 306]                # wall to bedroom 13.15
+    # corners of `floor` = A, B, C... in order; wall A-B runs from corner A to B; gap < 0 = behind the wall plane
+    # A=(675, 194)  B=(801, 194)  C=(801, 296)  D=(675, 296)
+    objects:
+      - id: vent-box
+        label: "Вентиляция (закрытый объём за стеной)"
+        wall: D-A
+        position: 0
+        gap: -126.8
+        width: 102
+        depth: 116.8
+        height: 270
+        color: "#ece8e1"
+      - id: wc-door
+        label: "Дверь туалета"
+        wall: A-B
+        position: 67
+        gap: -8
+        width: 57
+        depth: 4
+        height: 200
+        color: "#4a3a30"
+      - id: toilet-tank
+        label: "Бачок / инсталляция"
+        wall: D-A
+        position: 27
+        width: 44
+        depth: 18
+        height: 80
+        color: "#f4f4f2"
+      - id: toilet
+        label: "Унитаз"
+        wall: D-A
+        position: 31
+        gap: 18
+        width: 36
+        depth: 50
+        height: 40
+        color: "#f4f4f2"
+
+  - id: bedroom-13
+    name: "Спальня 13,15"
+    area_m2: 13.15
+    floor: [[827, -27], [1200, -27], [1200, 306], [827, 306]]
+    walls:
+      - [809, -26, 827, 83]                   # wall to the corridor (door 83..172.5)
+      - [809, 172.5, 827, 306]
+      - [809, 83, 827, 172.5, 210, 270]       # lintel over the bedroom door
+      - [808, -27, 1200, -52.5]               # wall to the stairwell
+      - [801, 306, 1200, 334]                 # outer wall
+      - [1200, 204, 1236, 334]                # wall to the loggia
+      - [1200, -11, 1236, 24.5]
+      - [1200, 107, 1236, 204, 0, 85]         # under the window
+      - [1200, 24.5, 1236, 204, 220, 270]     # over the balcony door and window
+    glass:
+      - [1215, 107, 1221, 204, 85, 220]       # window
+      - [1215, 24.5, 1221, 107, 0, 220]       # balcony door
+    # corners of `floor` = A, B, C... in order; wall A-B runs from corner A to B; gap < 0 = behind the wall plane
+    # A=(827, -27)  B=(1200, -27)  C=(1200, 306)  D=(827, 306)
+    objects:
+      - id: bedroom-13-door
+        label: "Дверь спальни (открыта)"
+        wall: D-A
+        position: 133.5
+        width: 4
+        depth: 80
+        height: 200
+        color: "#4a3a30"
+
+  - id: loggia
+    name: "Лоджия"
+    area_m2: 3.98
+    floor_color: "#a7a39c"
+    floor: [[1236, -11], [1338, -11], [1338, 334], [1236, 334]]
+    walls:
+      - [1200, -52.5, 1321.5, -11]            # side wall
+      - [1338, -11, 1348, 345, 0, 100]        # parapet
+      - [1236, 334, 1348, 345, 0, 100]
+    glass:
+      - [1340, -11, 1346, 345, 100, 250]
+      - [1236, 337, 1340, 343, 100, 250]
+
+  - id: bathroom
+    name: "Ванная"
+    area_m2: 4.01
+    # Textures sampled from Maxim's photos. Tile widths and band heights are estimated.
+    floor_tile: {image: assets/textures/bathroom-floor.jpg, width: 33, depth: 33}
+    wall_tile: {image: assets/textures/bathroom-wall.jpg, width: 40, height: 270}
+    floor: [[352, -149], [639, -149], [639, -305], [352, -305]]
+    walls:
+      - [337, -134, 482, -149]                # wall to the corridor (door 482..549.5)
+      - [549.5, -134, 654, -149]
+      - [482, -134, 549.5, -149, 210, 270]    # lintel over the bathroom door
+      - [623, -60.5, 638, -134]               # stairwell wall at the end of the corridor
+      - [639, -149, 654, -320]                # wall to the stairwell along the bathroom
+      - [337, -305, 639, -320]                # wall to the neighbours
+      - [337, -149, 352, -305]                # wall to bedroom 10.05
+    # corners of `floor` = A, B, C... in order; wall A-B runs from corner A to B; gap < 0 = behind the wall plane
+    # A=(352, -149)  B=(639, -149)  C=(639, -305)  D=(352, -305)
+    objects:
+      - id: bathroom-door-assembly
+        label: "Дверь ванной"
+        type: group
+        follow_wall_cutaway: true
+      - id: bathroom-door
+        label: "Дверное полотно"
+        parent: bathroom-door-assembly
+        wall: A-B
+        position: 132
+        gap: -9.5
+        width: 63.5
+        depth: 4
+        height: 200
+        color: "#4a3a30"
+      - id: bathroom-door-frame
+        label: "Дверная коробка с наличником (венге)"
+        type: group
+        parent: bathroom-door-assembly
+      - id: bathroom-door-jamb-start
+        label: "Стойка коробки со стороны зеркала"
+        parent: bathroom-door-frame
+        wall: A-B
+        position: 130
+        gap: -15
+        width: 2
+        depth: 15
+        height: 200
+        color: "#2e211c"
+      - id: bathroom-door-jamb-end
+        label: "Вторая стойка коробки"
+        parent: bathroom-door-frame
+        wall: A-B
+        position: 195.5
+        gap: -15
+        width: 2
+        depth: 15
+        height: 200
+        color: "#2e211c"
+      - id: bathroom-door-jamb-top
+        label: "Перекладина коробки"
+        parent: bathroom-door-frame
+        wall: A-B
+        position: 130
+        gap: -15
+        elevation: 200
+        width: 67.5
+        depth: 15
+        height: 10
+        color: "#2e211c"
+      - id: bathroom-door-trim-start
+        label: "Наличник со стороны зеркала"
+        parent: bathroom-door-frame
+        wall: A-B
+        position: 125
+        width: 7
+        depth: 1.5
+        height: 204
+        color: "#2e211c"
+      - id: bathroom-door-trim-end
+        label: "Второй боковой наличник"
+        parent: bathroom-door-frame
+        wall: A-B
+        position: 195.5
+        width: 7
+        depth: 1.5
+        height: 204
+        color: "#2e211c"
+      - id: bathroom-door-trim-top
+        label: "Верхний наличник"
+        parent: bathroom-door-frame
+        wall: A-B
+        position: 125
+        elevation: 204
+        width: 77.5
+        depth: 1.5
+        height: 11
+        color: "#2e211c"
+      - id: bath
+        label: "Ванна"
+        wall: C-D
+        position: 117
+        gap: 0
+        width: 170
+        depth: 70
+        height: 69
+        model: assets/models/ideal-standard-i-life-bath.glb
+        rotation: 180
+        elevation: 0
+        smooth_angle: 85
+      # The screen meets the underside of the model's rim, 93.6% of its fitted height.
+      - id: bath-screen-front
+        label: "Экран ванны — вдоль прохода"
+        wall: C-D
+        position: "=bath.position + 0.25"
+        gap: "=bath.gap + bath.depth - depth - 0.25"
+        width: "=bath.width - 0.25"
+        depth: 1.8
+        height: "=bath.height * 0.936"
+        color: "#f4f4f2"
+      - id: bath-screen-end
+        label: "Экран ванны — торец"
+        wall: C-D
+        position: "=bath-screen-front.position"
+        width: "=bath-screen-front.depth"
+        depth: "=bath-screen-front.gap"
+        height: "=bath-screen-front.height"
+        color: "#f4f4f2"
+      - id: bathroom-furniture
+        label: "Мебель ванной"
+        type: group
+        facade: "#a3a3a3"
+        carcass: "#ffffff"
+        worktop: "#fff7f0"
+      - id: washbasin-countertop
+        label: "Столешница под раковиной"
+        parent: bathroom-furniture
+        palette_role: worktop
+        wall: D-A
+        position: 71.5
+        gap: 0
+        elevation: 76
+        width: 71
+        depth: 42
+        height: 3
+        finish: wood
+      - id: washbasin
+        label: "Раковина Duravit Luv"
+        wall: D-A
+        position: 80
+        gap: 10.5
+        elevation: "=washbasin-countertop.elevation + washbasin-countertop.height"
+        width: 50
+        depth: 25
+        height: 13.6
+        model: assets/models/duravit-luv-037960.glb
+        smooth_angle: 30
+      - id: bathroom-vanity
+        label: "Тумба под раковиной"
+        parent: bathroom-furniture
+        palette_role: carcass
+        wall: D-A
+        position: 74.5
+        gap: "=washbasin-countertop.gap"
+        elevation: 22
+        width: 64
+        depth: "=washbasin-countertop.depth - 4"
+        height: "=washbasin-countertop.elevation - elevation"
+        doors: 2
+        facade_layout: drawers
+        fluted_facade: true
+        variant: "bathroom-oak-white"
+        variants:
+          graphite:
+            label: "Графит"
+          bathroom-oak-white:
+            label: "Белый фасад · дерево"
+            facade: "#f6f5f2"
+            side_material: bathroom-oak
+      - id: bathroom-tall-cabinet
+        label: "Шкаф-пенал"
+        parent: bathroom-furniture
+        palette_role: carcass
+        wall: D-A
+        position: 135.5
+        width: 20
+        depth: 15
+        height: 70
+        elevation: 102.5
+        doors: 2
+        facade_layout: stacked
+        fluted_facade: true
+        variant: "bathroom-oak-white"
+        variants:
+          graphite:
+            label: "Графит"
+          oak-white:
+            label: "Дуб и белый"
+            carcass: "#ba895f"
+            facade: "#f1efea"
+            carcass_finish: wood
+            facade_border: 0.8
+          oak-graphite:
+            label: "Дуб и графит с выемкой"
+            carcass: "#a98963"
+            facade: "#27282b"
+            carcass_finish: wood
+            pull_cutout: 1.8
+          oak-graphite-straight:
+            label: "Дуб и графит с перемычкой"
+            carcass: "#ba895f"
+            facade: "#292829"
+            carcass_finish: wood
+            facade_border: 1
+            facade_gap: 2
+          bathroom-oak-white:
+            label: "Белый фасад · дерево"
+            facade: "#f6f5f2"
+            side_material: bathroom-oak
+        gap: 19
+        rotation: 0
+      - id: bathroom-mirror
+        label: "Зеркало над раковиной"
+        type: mirror
+        wall: D-A
+        position: 71.5
+        elevation: 102
+        width: 70
+        depth: 1
+        height: "=width"
+      - id: bath-vent-box
+        label: "Вентиляционный короб (решётка вверху)"
+        wall: B-C
+        position: 73
+        width: 83
+        depth: 52
+        height: 270
+        color: "#ece8e1"
+        wall_tile: true
+        cutaway: [B-C, C-D]
+      - id: bath-riser-box
+        label: "Короб стояка"
+        wall: B-C
+        position: 115
+        gap: 52
+        width: 41
+        depth: 62
+        height: 270
+        color: "#f3f0ea"
+        cutaway: [B-C, C-D]
+      - id: washer
+        label: "Сушильная машина ASKO T5HP117LDLW"
+        wall: B-C
+        position: 7.5
+        gap: 10
+        width: 60
+        depth: 44
+        height: 85
+        model: assets/models/asko-t5hp117ldlw.glb
+      - id: bath-washer-shelf
+        label: "Полка над стиральной машиной"
+        wall: B-C
+        position: 0.5
+        gap: 0.5
+        width: "=bath-vent-box.position - 1"
+        depth: 50
+        height: 1.8
+        elevation: 86.5
+        color: "#ffffff"
+        variant: "white-chipboard"
+        variants:
+          white-chipboard:
+            label: "Белая ЛДСП"
+          oak-chipboard:
+            label: "ЛДСП под дуб"
+            carcass: "#af8058"
+            surface_material: bathroom-oak
+      - id: bath-washer-shelf-upper
+        label: "Верхняя полка над стиральной машиной"
+        wall: B-C
+        position: 0.5
+        gap: 0.5
+        width: "=bath-vent-box.position - 1"
+        depth: 30
+        height: 1.8
+        elevation: 106.5
+        color: "#ffffff"
+        variant: "white-chipboard"
+        variants:
+          white-chipboard:
+            label: "Белая ЛДСП"
+          oak-chipboard:
+            label: "ЛДСП под дуб"
+            carcass: "#af8058"
+            surface_material: bathroom-oak
+      - id: bath-washer-outlet
+        label: "Двойная розетка ELKO RS16"
+        wall: A-B
+        position: 224.5
+        gap: 0
+        elevation: 94.5
+        width: 10.3
+        depth: 2.2
+        height: 8.5
+        follow_wall_cutaway: true
+        model: assets/models/elko-rs16-double-socket-purewhite.glb
+        smooth_angle: 63
+      - id: towel-rail
+        label: "Полотенцесушитель Alterna Ray S"
+        wall: A-B
+        position: 228.5
+        elevation: 115.5
+        width: 48.9
+        depth: 11
+        height: 64.6
+        model: assets/models/alterna-ray-s-towel-warmer.glb
+        finish: chrome
+        smooth_angle: 180
+        gap: -2.5
+      - id: bath-cabinet
+        label: "Шкаф над стиралкой"
+        wall: B-C
+        position: 11.5
+        elevation: 130
+        width: 60
+        depth: 30
+        height: 100
+        color: "#f4f2ee"
+        facade: "#f4f2ee"
+        doors: 2
+        doors_open: false
+        shelves: 2
+        plinth: 6
+        fluted_facade: true
+        open_niche: 17
+        variant: bathroom-oak-white
+        variants:
+          white-niche:
+            label: "Белый с открытой нишей"
+          bathroom-oak-white:
+            label: "Белый фасад · дерево"
+            facade: "#f6f5f2"
+            side_material: bathroom-oak
+            open_niche: 0
+            lower_pull: 2.2
+        gap: 0.5
+      - id: bathroom-ceiling-light
+        label: "Потолочный светильник ванной"
+        type: light
+        wall: A-B
+        position: 102.5
+        gap: 54
+        elevation: 265
+        width: 24
+        depth: 24
+        height: 5
+        lumens: 1200
+        kelvin: 4000
+        beam: 110
+
+  - id: bedroom-10
+    name: "Спальня 10,05"
+    area_m2: 10.05
+    floor: [[0, -12], [337, -12], [337, -329.5], [0, -329.5]]
+    walls:
+      - [337, -12, 350, -30.5]                # wall to the corridor (door -30.5..-115.5)
+      - [338, -115.5, 350, -134.5]
+      - [338, -30.5, 350, -115.5, 210, 270]   # lintel over the bedroom door
+      - [-40, -329.5, 337, -360]              # wall to the neighbours
+      - [-40, -12, 0, -61.5]                  # outer wall (window -61.5..-241)
+      - [-40, -241, 0, -329.5]
+      - [-40, -61.5, 0, -241, 0, 85]          # under the window
+      - [-40, -61.5, 0, -241, 235, 270]       # over the window
+    glass:
+      - [-23, -61.5, -17, -241, 85, 235]
+    # corners of `floor` = A, B, C... in order; wall A-B runs from corner A to B; gap < 0 = behind the wall plane
+    # A=(0, -12)  B=(337, -12)  C=(337, -329.5)  D=(0, -329.5)
+    objects:
+      - id: bedroom-10-door
+        label: "Дверь спальни (открыта)"
+        wall: B-C
+        position: 99.5
+        gap: -1
+        width: 4
+        depth: 80
+        height: 200
+        color: "#4a3a30"
+
+notes: |
+  2026-11-07: all rooms traced from the developer's plan (docs/apartment-plan.png) into the kitchen's frame
+    for the 3D viewer. The plan's kitchen door is 51..136 cm from corner B; the real one (rooms/kitchen-living.yaml,
+    door-1) is 0..80 - the kitchen is drawn from the YAML, the corridor from the plan.
+  2026-11-07: from Maxim's photos: a tall deep wardrobe on the left of the corridor seen from the kitchen door
+    (the plan's niche between the WC and the kitchen), a hall unit (hooks, mirror, shoe bench) on the far wall,
+    the metal entrance door on the right wall. Sizes are estimates.
+  2026-11-07: the crossed box in the hall's corner is the hall unit (Maxim). The ventilation box is at the far left of
+    the plan: the double partition between the toilet and the wardrobe niche (box 24.5 cm + 10 cm wall). Door leaves
+    added: WC and bathroom closed, bedrooms open into the rooms; the WC got a cistern/installation box.
+  2026-11-07: no niche between the WC and the kitchen (Maxim): one solid wall from the kitchen to the WC door, behind it
+    a closed ventilation volume (vent-box, X 548..665). The wardrobe from the photo stands in the corridor along that
+    wall, from the kitchen wall towards the WC door (180 x 60 x 240, estimate) - matches photo 2.
+  2026-11-08: bathroom from Maxim's photos: entering, the washer is on the left, against the far wall (X 623), front to
+    the room; right of it a full-height ventilation box (grille at the top, two hooks on its front) sticks out of that
+    wall - the plan's vent symbol, X 566..623 x Y -215..-325. It was drawn as two thin walls with the washer inside;
+    now one solid item (bath-vent-box), the washer moved into the slot between the door wall and the box
+    (Y -154..-214, 60 x 44 x 85, LG Direct Drive 5 kg, depth estimated). A cabinet goes above the washer later.
+  2026-11-08: proposed cabinet above the washer (bath-cabinet): wall-hung, 50 wide x 30 deep x 90 high, bottom at 140,
+    pushed against the vent box; leaves 16 cm to the door wall for the towel rail (towel-rail, position and size
+    estimated from photo 2). Door hinged on the box side (the left side would hit the towel rail), or a lift-up front.
+    Not measured yet: the slot width at 140-230 cm and the towel rail's top and depth.
+    Accepted by Maxim the same day: light matte front in the tile colour, chrome handle or push-to-open.
+  2026-11-14: added a ceiling light to preview the bathroom in the evening. Fixture placement and output are estimates.
+  2026-11-14: bathroom interior measured at 287 x 156 cm. Kept the door and the wall shared with bedroom 10.05 as layout anchors.
+  2026-11-14: bathroom walls set to 15 cm, keeping the bedroom-side wall face and door opening in place.
+  2026-11-25: added an ELKO RS16 double socket from Maxim's 3DS file to the wall left of the washer, above the shelf.
+  2026-11-14: replaced the bath box with the supplied Ideal Standard i-Life 160x70 .3ds model, fitted to the existing 170 x 70 x 58 cm envelope.
+  2026-11-14: placed the supplied Duravit Luv 037960 bowl on a 3 cm countertop above a 46 cm vanity, aligned with the mirror.
+  2026-11-19: replaced the towel rail box with the supplied Alterna Ray S model, keeping its centre on wall A-B and matching the Hansgrohe chrome.
+  TODO: measure the wardrobe (width x depth x height, where it starts from the kitchen wall), the hall unit,
+    the ventilation box, the entrance door and the corridor width - the plan is only ±10-15 cm.

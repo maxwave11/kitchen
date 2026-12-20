@@ -287,9 +287,15 @@ def rebuild(html, room_yaml):
     return r.returncode == 0
 
 
-OAK = ROOT.parent / "kitchen-oak"
+def project_folder(name):
+    # Preserve existing independent projects. Fresh clones use the bundled copies.
+    sibling = ROOT.parent / name
+    return sibling if (sibling / "tools/room3d/serve.py").is_file() else ROOT / "variants" / name
+
+
+OAK = project_folder("kitchen-oak")
 OAK_URL = "http://127.0.0.1:8796"
-DINING = ROOT.parent / "kitchen-dining"
+DINING = project_folder("kitchen-dining")
 DINING_URL = "http://127.0.0.1:8797"
 PROJECT_LOCK = threading.Lock()
 

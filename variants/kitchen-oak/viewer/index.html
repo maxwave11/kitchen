@@ -1,0 +1,30 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Квартира · Два проекта</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f4ee;margin:0;color:#303c34;font:14px "Segoe UI",sans-serif;display:flex;flex-direction:column;height:100dvh}header,nav{display:flex;align-items:center;gap:6px}header{padding:12px 20px;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid #dad6ce}strong{font-size:17px}button,select{border:1px solid #d7d5ca;color:inherit;border-radius:8px;background:white;padding:9px 14px;cursor:pointer;font:inherit}button:hover{border-color:#547461}button[aria-pressed=true]{color:white;background:#314f43;border-color:#314f43}iframe{width:100%;flex:1;border:0}output{position:absolute;top:50%;align-self:center;background:#fff;padding:12px 22px;border-radius:10px;box-shadow:0 4px 20px #3322}small{display:block;font-size:12px;color:#747970}@media(max-width:950px){header{padding:6px}header div{display:none}button,select{font-size:12px;padding:7px}}
+</style>
+<header><div><strong>Кухня-гостиная</strong><small id="state"></small></div>
+<nav><button id="a" onclick="loadProject('a')">А · Проект Максима</button><button id="b" onclick="loadProject('b')">Б · Светлый дуб</button></nav>
+<nav><button onclick="pose(0)">Из гостиной</button><button onclick="pose(1)">Кухня</button><button onclick="pose(2)">От входа</button><button onclick="pose(3)">План</button>
+<select id="light" aria-label="Освещение" onchange="frame.contentDocument.querySelector('[data-light='+this.value+']')?.click()"><option value="sun">Солнце</option><option value="cloud">Пасмурно</option><option value="night">Вечер</option></select></nav></header>
+<iframe id="frame" title="3D-проект квартиры"></iframe><output id="loading">Загрузка 3D…</output>
+<script>
+const frame=document.querySelector('iframe'), loading=document.querySelector('output');
+const make=(p,t,fov)=>({cam:{p,t,z:1},view:'',isOrtho:false,fov});
+const poses=[make([.24,1.49,-.83],[3.64,1.23,-1.91],57),make([2.55,1.79,-.56],[4.44,1.30,-2.12],67),make([4.54,1.55,-.48],[1.74,1.16,-1.96],68),{view:'top',isOrtho:true}];
+window.compareState={...poses[0],light:'sun',cut:63,ao:false};
+function ready(){loading.hidden=true;document.querySelector('select').value=frame.contentWindow.capturePose().light}
+function pose(i){frame.contentWindow.showPose?.(poses[i])}
+let active;
+function loadProject(id){
+ if(active===id)return;
+ if(frame.contentWindow.capturePose)window.compareState=frame.contentWindow.capturePose();
+ active=id;
+ for(let k of ['a','b'])document.getElementById(k).setAttribute('aria-pressed',k===id);
+ document.getElementById('state').textContent=id==='a'?'Снимок · без записи в проект':'Отдельная копия · автосохранение';
+ loading.hidden=false;
+ frame.src=id==='a'?'maxim.html':'kitchen-living.html';
+ history.replaceState(null,'','#'+id);
+}
+loadProject(location.hash==='#a'?'a':'b')
+</script></html>
+

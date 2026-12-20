@@ -4,3 +4,6 @@ __pycache__/
 /.codex-remote-attachments/
 /.planner-visibility/
 /viewer/vendor/
+/variants/*/viewer/vendor/
+/variants/*/.planner-visibility/
+/variants/*/*.log

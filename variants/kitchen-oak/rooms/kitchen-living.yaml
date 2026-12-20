@@ -1,0 +1,901 @@
+id: kitchen-living
+name: Кухня-гостиная · Светлый дуб
+area_m2: 16.97
+ascii: '#        D___________________________C
+
+  #        |                           |
+
+  #        |                           |   306.1
+
+  #        |                           |
+
+  #        A___________________________B
+
+  #                   536.2
+
+  '
+walls:
+  - id: A-B
+    direction: east
+    length: 536.2
+  - id: B-C
+    direction: north
+    length: 306.1
+  - id: C-D
+    direction: west
+    length: 536.2
+  - id: D-A
+    direction: south
+    length: 306.1
+validation:
+  trace_closes: true
+  calculated_area: 16.41
+  area_difference_pct: -3.3
+  area_matches: true
+ceiling_height: 270
+wall_thickness: 12
+design:
+  goal: ''
+  objectives: []
+built_ins: []
+windows:
+  - id: window
+    wall: D-A
+    position: 83
+    width: 156
+    sill_height: 85
+    height: 150
+    type: casement
+    mullion: 67
+    opens: start
+openings:
+  - id: door-1
+    wall: B-C
+    position: 0
+    width: 80
+    height: =portal.height
+    to: ''
+    has_door: true
+    swing: in
+outlets: []
+heating: []
+plumbing: []
+objects:
+  - id: kitchen
+    label: Кухня
+    type: kitchen
+    facade: '#ded2c1'
+    facade_material: matte
+    fridge_facade: '#cda579'
+    fridge_material: oak
+    carcass: '#654a29'
+    worktop: '#494641'
+  - id: lower
+    label: Нижняя часть
+    params:
+      toe:
+        value: 9
+        label: Высота цоколя
+    type: group
+    parent: kitchen
+    height: 91.5
+    depth: 60
+    top: 2.5
+  - id: upper
+    label: Средний ряд (над столешницей)
+    type: group
+    parent: kitchen
+    depth: 35
+    height: =upper.level - elevation
+    params:
+      level:
+        value: 230
+        label: Верх среднего ряда от пола
+  - id: mezz
+    label: Верхний ряд (антресоли до потолка)
+    type: group
+    parent: kitchen
+    elevation: =upper.level
+    height: =mezz.level - elevation
+    params:
+      level:
+        value: 270
+        label: Верх антресолей (потолок)
+  - id: mezz-deep
+    label: Над холодильником и порталом
+    type: group
+    parent: mezz
+    depth: =fridge.depth
+  - id: mezz-shallow
+    label: Над рабочей зоной
+    type: group
+    parent: mezz
+    depth: =upper.depth
+  - id: e-base
+    label: Встроенная посудомоечная машина · 45 см
+    parent: lower
+    wall: B-C
+    position: 141.5
+    width: 45
+    kitchen: true
+    plinth: =lower.toe
+    doors: 1
+  - id: sink-base
+    label: Угловая тумба под мойку
+    parent: lower
+    wall: B-C
+    position: =e-base.position + e-base.width
+    width: =306.1 - position
+    params:
+      blind_end: =n-base.depth + 2
+    doors: 1
+    doors_open: false
+    plinth: =lower.toe
+    kitchen: true
+  - id: waste-bin
+    label: Мусорное ведро под мойкой
+    parent: lower
+    wall: B-C
+    position: =sink-base.position + 5
+    gap: 25
+    elevation: =lower.toe + 1.6
+    width: 28
+    depth: 30
+    height: 36
+    top: 0
+    color: '#484847'
+    finish: plastic
+  - id: waste-lid
+    label: Крышка ведра
+    parent: lower
+    wall: B-C
+    position: =waste-bin.position - 0.5
+    gap: =waste-bin.gap - 0.5
+    width: =waste-bin.width + 1
+    depth: =waste-bin.depth + 1
+    elevation: =waste-bin.elevation + waste-bin.height
+    height: 2
+    top: 0
+    color: '#777573'
+    finish: plastic
+  - id: sink
+    label: Мойка Hansgrohe C51-F450-01
+    parent: kitchen
+    wall: B-C
+    position: 188.5
+    gap: 5
+    elevation: =lower.height - 24.5
+    width: 55
+    depth: 52
+    height: 62.5
+    model: assets/models/hansgrohe-c51-f450-01.glb
+    cutout:
+      in: sink-base
+      width: 54
+      depth: 49
+    finish: chrome
+    smooth_angle: 80
+  - id: mw-cabinet
+    label: Шкаф над посудомоечной машиной
+    parent: upper
+    wall: B-C
+    position: =e-base.position
+    width: =e-base.width
+    gap: =e-upper.gap
+    elevation: =e-upper.elevation
+    kitchen: true
+  - id: e-upper
+    label: Навесные шкафы над мойкой
+    doors: 2
+    params:
+      blind_end: =n-upper.depth
+    parent: upper
+    wall: B-C
+    position: =sink-base.position
+    elevation: 160
+    width: =sink-base.width
+    color: '#e9e6df'
+    kitchen: true
+  - id: fridge-panel
+    label: Панель ДСП между порталом и холодильником
+    parent: kitchen
+    wall: B-C
+    position: =portal.position + portal.width
+    width: 1.6
+    depth: 64
+    height: =portal.height
+    color: '#d8cfc4'
+    kitchen: panel
+  - id: fridge
+    facade_group: fridge
+    params:
+      toe: =lower.toe
+      freezer: =lower.height
+    fronts:
+      - splits:
+          - freezer
+        rail: 3
+    label: Колонна под встроенный холодильник
+    parent: kitchen
+    wall: B-C
+    position: 82
+    width: =e-base.position - position
+    depth: 60
+    height: =upper.level
+    kitchen: true
+  - id: portal
+    label: Портал (арка из реек)
+    type: portal
+    wall: B-C
+    position: =door-1.position
+    width: =door-1.width
+    height: 230
+    gap: -12
+    depth: 76
+    rails: 8
+    rail_width: 5
+    rail_thickness: 1
+    color: '#b08b5e'
+    rotation: 0
+  - id: n-base
+    label: Нижние шкафы (C-D)
+    params:
+      toe: =lower.toe
+      worktop_width: =bar.position - position
+      oven_center: =oven.position - position + oven.width / 2
+      oven_start: =oven_center - 30
+      oven_end: =oven_center + 30
+      oven_bottom: =oven.elevation - elevation
+      oven_top: =oven_bottom + oven.height
+    fronts:
+      - end: oven_start
+        splits:
+          - 40
+          - 71
+      - end: oven_end
+        splits:
+          - oven_bottom
+          - oven_top
+      - {}
+    parent: lower
+    wall: C-D
+    position: 60
+    width: 153.1
+    color: '#d8cfc4'
+    kitchen: true
+  - id: n-upper
+    label: Средний шкаф (C-D)
+    doors: 3
+    parent: upper
+    wall: C-D
+    position: =upper.depth
+    elevation: =e-upper.elevation
+    width: 155
+    color: '#e9e6df'
+    kitchen: true
+  - id: mezz-portal
+    label: Антресоль над порталом
+    parent: mezz-deep
+    doors: 2
+    wall: B-C
+    position: 0
+    width: =mezz-fridge.position - position
+    kitchen: true
+  - id: mezz-fridge
+    facade_group: fridge
+    label: Антресоль над холодильником
+    parent: mezz-deep
+    doors: 1
+    wall: B-C
+    position: =fridge.position
+    width: =fridge.width
+    kitchen: true
+  - id: e-mezz
+    label: Антресоли (B-C)
+    parent: mezz-shallow
+    fronts:
+      - end: module
+      - end: middle
+      - {}
+    params:
+      blind_end: =n-mezz.depth
+      module: =mw-cabinet.width
+      middle: =module + (e-upper.width - blind_end) / 2
+    wall: B-C
+    position: =mw-cabinet.position
+    width: =mw-cabinet.width + e-upper.width
+    kitchen: true
+  - id: n-mezz
+    label: Антресоли (C-D)
+    parent: mezz-shallow
+    doors: =n-upper.doors
+    wall: C-D
+    position: =e-mezz.depth
+    width: =n-upper.position + n-upper.width - position
+    kitchen: true
+  - id: hob
+    label: Варочная панель
+    parent: kitchen
+    wall: C-D
+    position: 115.5
+    gap: 4.1
+    elevation: =lower.height + lower.top
+    width: 45
+    depth: 52
+    height: 1
+    color: '#1d1d1d'
+    gloss: true
+  - id: hood
+    label: Вытяжка встраиваемая
+    parent: kitchen
+    wall: C-D
+    position: =hob.position + (hob.width - width) / 2
+    gap: =n-upper.gap + n-upper.depth - depth
+    elevation: 156.5
+    width: 45
+    depth: 28
+    height: 18
+    color: '#1d1d1d'
+    gloss: true
+  - id: oven
+    label: Духовка с СВЧ · макет
+    parent: kitchen
+    wall: C-D
+    position: 108.3
+    gap: 8.5
+    elevation: 30
+    width: 59.4
+    depth: 55.8
+    height: 45
+    model: assets/models/hafele-495-10-044-combi-oven.glb
+    gloss: true
+    mirror:
+      width: 56.4
+      height: 41
+      back: 1.5
+      bottom: 1.4
+  - id: splash-e
+    label: Фартук за мойкой
+    parent: kitchen
+    wall: B-C
+    position: =sink-base.position
+    width: =sink-base.width
+    depth: 1
+    elevation: =lower.height + lower.top
+    height: =e-upper.elevation - elevation
+    color: '#c5b19a'
+    variant: limestone
+    variants:
+      limestone:
+        label: Бежевый известняк
+        surface_material: sand-limestone
+      plain:
+        label: Однотонный
+  - id: splash-mw
+    label: Фартук над посудомоечной машиной
+    parent: kitchen
+    wall: B-C
+    position: =e-base.position
+    width: =e-base.width
+    depth: =splash-e.depth
+    elevation: =lower.height + lower.top
+    height: =mw-cabinet.elevation - elevation
+    color: '#c5b19a'
+    variant: limestone
+    variants:
+      limestone:
+        label: Бежевый известняк
+        surface_material: sand-limestone
+      plain:
+        label: Однотонный
+  - id: splash-n
+    label: Фартук за варочной панелью
+    parent: kitchen
+    wall: C-D
+    position: "=splash-e.depth"
+    width: 189
+    depth: =splash-e.depth
+    elevation: =splash-e.elevation
+    height: =n-upper.elevation - elevation
+    color: '#c5b19a'
+    variant: limestone
+    variants:
+      limestone:
+        label: Бежевый известняк
+        surface_material: sand-limestone
+      plain:
+        label: Однотонный
+  - id: bar-set
+    label: Барный стол
+    type: group
+  - id: bar
+    label: Стол на двоих
+    parent: bar-set
+    type: table
+    wall: C-D
+    position: 175.5
+    gap: 0
+    width: 75
+    depth: 180
+    height: =lower.height + lower.top
+    top: =lower.top
+    leg: 0
+    color: '#cda579'
+    end_panel: false
+    variant: graphite
+    variants:
+      graphite:
+        label: Графит
+        carcass: '#494641'
+      oak:
+        label: Светлый дуб
+        surface_material: bathroom-oak
+      plain:
+        label: Однотонный
+    elevation: 0
+    finish: satin
+  - id: bar-slats
+    label: Рейки под столом
+    parent: bar-set
+    type: slats
+    wall: D-A
+    position: 0
+    gap: 320.7
+    width: 177.5
+    depth: 2.4
+    elevation: =bar.elevation
+    height: =bar.height - bar.top
+    rails: 47
+    rail_width: 3
+    color: '#cda579'
+    variant: oak
+    variants:
+      oak:
+        label: Светлый дуб
+        surface_material: bathroom-oak
+      plain:
+        label: Однотонный
+  - id: bar-canopy
+    finish: wood
+    label: Потолочная секция над столом
+    parent: bar-set
+    wall: C-D
+    position: 190
+    gap: =n-upper.gap
+    width: 46
+    depth: =bar.depth
+    height: 4.5
+    elevation: 265.5
+    color: '#cda579'
+    variant: oak
+    variants:
+      oak:
+        label: Светлый дуб
+        surface_material: bathroom-oak
+      plain:
+        label: Однотонный
+  - id: bar-shelf
+    label: Открытая дубовая ниша
+    parent: bar-set
+    type: shelf
+    lumens_m: 150
+    kelvin: 2800
+    top_cover: bar-canopy
+    wall: C-D
+    position: =bar-canopy.position
+    gap: =bar-canopy.gap
+    width: 46
+    depth: =n-upper.depth
+    elevation: 160
+    height: =bar-canopy.elevation - elevation
+    shelves: 2
+    board: 2
+    plinth: 0
+    inner: '#cda579'
+    color: '#cda579'
+    variant: oak
+    variants:
+      oak:
+        label: Светлый дуб
+        surface_material: bathroom-oak
+      plain:
+        label: Однотонный
+  - id: leaf-print
+    label: Картина «Листья»
+    type: artwork
+    wall: C-D
+    position: 284
+    gap: 0
+    elevation: 120
+    width: 62
+    depth: 3
+    height: 86
+    color: '#845c3e'
+  - id: stool-1
+    label: Стул у дивана
+    parent: bar-set
+    wall: C-D
+    position: =bar.position + bar.width + 15 - width / 2
+    gap: 54
+    width: 50.8
+    depth: 50.4
+    height: 100
+    model: assets/models/rio-counter-chair.glb
+    color: '#a18160'
+    finish: plastic
+    rotation: 270
+  - id: stool-2
+    label: Стул у торца
+    parent: bar-set
+    wall: C-D
+    position: =bar.position + bar.width + 15 - width / 2
+    gap: =stool-1.gap + 63
+    width: 50.8
+    depth: 50.4
+    height: 100
+    rotation: 270
+    model: assets/models/rio-counter-chair.glb
+    color: '#a18160'
+    finish: plastic
+  - id: bar-blooms
+    label: Зелень в белом кашпо
+    parent: bar-set
+    wall: C-D
+    position: =bar.position + 3
+    gap: 6.5
+    elevation: =bar.elevation + bar.height
+    width: 30
+    depth: 30
+    height: 33.9
+    model: assets/models/green-planter.glb
+  - id: cup-1
+    label: Капучино на блюдце (1)
+    parent: bar-set
+    wall: C-D
+    position: =bar.position + bar.width - 29
+    gap: =stool-1.gap + (stool-1.depth - depth) / 2
+    elevation: =bar.elevation + bar.height
+    width: 16.2
+    depth: 16.2
+    height: 8.2
+    model: assets/models/cappuccino.glb
+    rotation: 160
+  - id: pastries
+    label: Круассаны на тарелке
+    parent: bar-set
+    wall: C-D
+    position: =bar.position + 16
+    gap: =stool-1.gap + (stool-1.depth + 63 - depth) / 2
+    elevation: =bar.elevation + bar.height
+    width: 25
+    depth: 25
+    height: 10
+    model: assets/models/croissants.glb
+  - id: cup-2
+    label: Капучино на блюдце (2)
+    parent: bar-set
+    wall: C-D
+    position: =cup-1.position
+    gap: =stool-2.gap + (stool-2.depth - depth) / 2
+    elevation: =bar.elevation + bar.height
+    width: 16.2
+    depth: 16.2
+    height: 8.2
+    model: assets/models/cappuccino.glb
+    rotation: 332
+  - id: bar-phone
+    label: Телефон
+    parent: bar-set
+    wall: C-D
+    position: =bar.position + 15
+    gap: =cup-2.gap
+    elevation: =bar.elevation + bar.height
+    width: 7.5
+    depth: 15
+    height: 1
+    model: assets/models/phone.glb
+    mirror:
+      face: top
+    rotation: 67
+  - id: sofa
+    label: Диван couch_015
+    wall: C-D
+    position: 326
+    width: 200
+    depth: 83.5
+    height: 67
+    model: assets/models/couch-015.glb
+    finish: fabric
+    color: '#b6ac95'
+  - id: radiator
+    label: Радиатор
+    type: radiator
+    wall: D-A
+    position: =window.position + 6
+    gap: 4
+    elevation: 12
+    width: 100
+    depth: 10
+    height: 60
+    valve: start
+    color: '#f5f5f3'
+  - id: tv-set
+    label: ТВ-зона
+    type: group
+  - id: tv-stand
+    label: Тумба под ТВ
+    parent: tv-set
+    wall: A-B
+    position: 20.5
+    gap: 2
+    width: 180
+    depth: 25
+    height: 32
+    doors: 3
+    facade: '#cda579'
+    color: '#937556'
+    elevation: 28
+  - id: tv
+    label: Телевизор LG OLED 65"
+    parent: tv-set
+    type: tv
+    wall: A-B
+    position: 38.5
+    gap: -5.5
+    elevation: 60
+    width: 144.1
+    depth: 23
+    height: 86.5
+    panel: 1
+    stand: 3.9
+    color: '#111111'
+  - id: rug
+    label: Ковёр
+    type: rug
+    wall: A-B
+    position: 16
+    gap: 34.5
+    width: 198
+    depth: 180
+    height: 1
+    color: '#cdc9c2'
+    elevation: 0
+  - id: slat-wall
+    hidden_by_default: true
+    label: Перегородка из реек
+    type: slats
+    wall: D-A
+    position: 62
+    gap: 271
+    width: 72.5
+    depth: 5
+    height: 270
+    rails: 10
+    rail_width: 3.5
+    color: '#321801'
+  - id: end-shelf
+    hidden_by_default: true
+    label: Торцевой стеллаж
+    type: shelf
+    wall: B-C
+    position: 246
+    gap: 240
+    width: 60
+    depth: 25
+    height: 270
+    shelves: 5
+    board: 1.8
+    plinth: 8
+    color: '#150600'
+    inner: '#ded5cb'
+    lumens_m: 70
+    kelvin: 2700
+    led: true
+  - id: sun
+    label: Солнце
+    type: sun
+    window: window
+    illuminance: 16000
+    kelvin: 6400
+    altitude: 25
+    azimuth: 10
+  - id: sky
+    label: Небо в окне
+    type: sky
+    window: window
+    luminance: 8200
+    kelvin: 5300
+    overcast: 1100
+    kelvin_overcast: 9200
+  - id: bounce
+    label: Переотражённый свет
+    type: bounce
+    reflectance: 50
+  - id: lighting
+    label: Освещение
+    type: group
+  - id: pendant-black
+    label: Подвес над столом · у полок
+    type: light
+    parent: lighting
+    mount_on: bar-canopy
+    pendant: black
+    wall: C-D
+    position: =bar-canopy.position + (bar-canopy.width - width) / 2
+    gap: =stool-1.gap + (stool-1.depth - depth) / 2
+    elevation: =bar.elevation + bar.height + 86
+    width: 6
+    depth: =width
+    height: 19
+    lumens: 160
+    kelvin: 2800
+    beam: 68
+    shadow: true
+  - id: pendant-end
+    label: Подвес над столом · у торца
+    type: light
+    parent: lighting
+    mount_on: bar-canopy
+    pendant: black
+    wall: C-D
+    position: =bar-canopy.position + (bar-canopy.width - width) / 2
+    gap: =stool-2.gap + (stool-2.depth - depth) / 2
+    elevation: =bar.elevation + bar.height + 86
+    width: 6
+    depth: =width
+    height: 19
+    lumens: 160
+    kelvin: 2800
+    beam: 68
+    shadow: true
+  - id: ceiling-lights
+    label: Потолочные светильники
+    type: group
+    parent: lighting
+    elevation: 269
+    width: 9
+    depth: 9
+    height: 1
+    lumens: 600
+    kelvin: 3300
+    beam: 95
+    shadow: true
+  - id: light-1
+    label: Светильник 1
+    type: light
+    parent: ceiling-lights
+    wall: A-B
+    position: 65.5
+    gap: 72.5
+  - id: light-2
+    label: Светильник 2
+    type: light
+    parent: ceiling-lights
+    wall: A-B
+    position: 195.5
+    gap: 72.5
+  - id: light-3
+    label: Светильник 3
+    type: light
+    parent: ceiling-lights
+    wall: A-B
+    position: 325.5
+    gap: 72.5
+  - id: light-4
+    label: Светильник 4
+    type: light
+    parent: ceiling-lights
+    wall: A-B
+    position: 455.5
+    gap: 72.5
+  - id: light-5
+    label: Светильник 5
+    type: light
+    parent: ceiling-lights
+    wall: A-B
+    position: 65.5
+    gap: 224.5
+  - id: light-6
+    label: Светильник 6
+    type: light
+    parent: ceiling-lights
+    wall: A-B
+    position: 195.5
+    gap: 224.5
+  - id: light-7
+    label: Светильник 7
+    type: light
+    parent: ceiling-lights
+    wall: A-B
+    position: 325.5
+    gap: 224.5
+  - id: light-8
+    label: Светильник 8
+    type: light
+    parent: ceiling-lights
+    wall: A-B
+    position: 455.5
+    gap: 224.5
+  - id: cabinet-lights
+    label: Подсветка под шкафами
+    type: group
+    parent: lighting
+    depth: 1.7
+    height: 0.7
+    lumens_m: 650
+    kelvin: 2800
+  - id: strip-mw
+    label: Подсветка над посудомоечной машиной
+    type: strip
+    parent: cabinet-lights
+    wall: B-C
+    position: =mw-cabinet.position
+    width: =mw-cabinet.width
+    gap: =mw-cabinet.gap + mw-cabinet.depth - depth - 3
+    elevation: =mw-cabinet.elevation - height
+  - id: strip-e
+    label: Лента под шкафом (B-C)
+    type: strip
+    parent: cabinet-lights
+    wall: B-C
+    position: =e-upper.position
+    width: =e-upper.width - n-upper.depth - 0.4
+    gap: =e-upper.gap + e-upper.depth - depth - 3
+    elevation: =e-upper.elevation - height
+  - id: strip-n1
+    label: Лента под шкафом (C-D, у угла C)
+    type: strip
+    parent: cabinet-lights
+    wall: C-D
+    position: =n-upper.position
+    width: =hood.position - n-upper.position
+    gap: =n-upper.gap + n-upper.depth - depth - 3
+    elevation: =n-upper.elevation - height
+  - id: strip-n2
+    label: Лента под шкафом (C-D, за вытяжкой)
+    type: strip
+    parent: cabinet-lights
+    wall: C-D
+    position: =hood.position + hood.width
+    width: =n-upper.position + n-upper.width - position
+    gap: =n-upper.gap + n-upper.depth - depth - 3
+    elevation: =n-upper.elevation - height
+  - id: oak-end
+    label: Торец полуострова · дуб
+    parent: bar-set
+    wall: C-D
+    position: =bar.position
+    width: =bar.width
+    gap: =bar.depth - bar.top
+    depth: =bar.top
+    height: =lower.height
+    color: '#cda579'
+    finish: wood
+    variant: oak
+    variants:
+      oak:
+        label: Светлый дуб
+        surface_material: bathroom-oak
+      plain:
+        label: Однотонный
+  - id: storage
+    label: Хранение со стороны кухни
+    parent: kitchen
+    wall: D-A
+    position: 60
+    width: 117.5
+    gap: 323.1
+    depth: 37.6
+    height: =lower.height
+    plinth: =lower.toe
+    kitchen: true
+    doors: 2
+    doors_open: false
+zones: []
+focal_point: null
+circulation: []
+sightlines: []
+lighting: []
+furniture: []
+accessories: []
+notes: Вариант Б. ПММ 45 см и духовка с СВЧ показаны условно. Проверить монтажные схемы техники, мойки и коммуникации перед заказом.

@@ -1,0 +1,1128 @@
+# KITCHEN-LIVING ROOM (Maxim)
+
+id: kitchen-living
+name: "Кухня-гостиная · Стол на четверых"
+area_m2: 16.97   # developer plan (docs/apartment-plan.png)
+
+# Rectangle 536.2 x 306.1 cm. Compass orientation is NOT known yet:
+# "south" here just means wall A-B (the long wall with corner A at its left end
+# when viewed from inside the room). Re-label once windows/doors are known.
+ascii: |
+  #        D___________________________C
+  #        |                           |
+  #        |                           |   306.1
+  #        |                           |
+  #        A___________________________B
+  #                   536.2
+
+walls:
+  - id: A-B
+    direction: east
+    length: 536.2
+  - id: B-C
+    direction: north
+    length: 306.1
+  - id: C-D
+    direction: west
+    length: 536.2
+  - id: D-A
+    direction: south
+    length: 306.1
+
+validation:
+  trace_closes: true
+  calculated_area: 16.41    # 536.2 x 306.1
+  area_difference_pct: -3.3
+  area_matches: true
+
+ceiling_height: 270
+wall_thickness: 12
+
+design:
+  goal: ""
+  objectives: []
+
+built_ins: []
+windows:
+  # Wall confirmed by Maxim (opposite the doorway). Position/size still unmeasured.
+  - id: window
+    wall: D-A
+    position: 83        # TODO: measure (cm from corner D to window edge)
+    width: 156          # TODO
+    sill_height: 85     # TODO
+    height: 150         # TODO
+    type: casement
+    # PVC double-glazed unit from Maxim's photo (2026-11-08): two panes split by a mullion; the narrower one at corner D
+    # is the opening sash (handle at the mullion), the wider one at A is fixed glazing. Mullion position is an estimate.
+    mullion: 67         # cm from the window's edge at corner D to the mullion centre
+    opens: start        # start = the pane at corner D opens
+openings:
+  # Wall confirmed by Maxim; position/width set in the 3D viewer (2026-11-07).
+  - id: door-1
+    wall: B-C
+    position: 0         # cm from corner B to opening edge
+    width: 80
+    height: "=portal.height"   # follows the portal (objects:)
+    to: ""              # TODO: where it leads
+    has_door: true      # TODO
+    swing: in           # TODO
+  # TODO: second doorway — wall/position/size unknown
+outlets: []
+heating: []
+plumbing: []     # TODO: water supply / drain riser, ventilation, gas
+
+# 3D-only objects for the viewer (tools/room3d), the SAME format as `objects:` of every room in apartment.yaml.
+# Every object STANDS AGAINST A WALL and stays flush with it:
+#   wall      wall id; the object's back is on that wall's inner surface (plus `gap`)
+#   position  cm from the wall's first corner (B for B-C) to the object's near edge, along the wall
+#   width     cm along the wall (the front side)        depth  cm from the wall into the room
+#   height    cm                                         elevation  cm above the floor (default 0)
+#   gap       cm between wall and back of the object (default 0; < 0 = sunk into the wall)
+#   top       optional countertop thickness, cm (slab on top, 2 cm front overhang)
+#   kitchen   true = cabinet in the kitchen palette (front panel + carcass + worktop); panel = plain carcass board
+#   facade_side  start | end = front panel on the side facing the wall's first / second corner
+#   model     .glb fitted into the object's box;  cutout: {in, width, depth} = hole in another object
+#   type: portal  П-shaped arch of `rails` frames (rail_width along the depth, rail_thickness profile)
+#
+# INHERITANCE (tools/room3d/README.md): `parent:` points at a `type: group` / `type: kitchen` object, a container with no
+# geometry. What a child does not set (height, depth, elevation, gap, top) it takes from its parent. Any number can also be
+# a link, "=expression": a bare name is this object's own property, `id.name` is another object's ("=lower.height + lower.top").
+#   kitchen  one object: the palette (facade / carcass / worktop) of every `kitchen:` cabinet + two parts
+#     lower  height 90 / depth 60 / worktop 4 of every lower cabinet (change it once: all follow)
+#     upper  middle row over the worktop: params.level = its top (230); a cabinet with only an `elevation` reaches up to it
+#     mezz   top row of mezzanine cabinets: from upper.level up to params.level (270 = the ceiling)
+#   portal   ends under mezz; door-1 and the panel beside it follow its height
+# Saved from the 3D viewer (Maxim, 2026-11-07). Sink: Hansgrohe C51-F450-01, fridge: AEG bottom freezer,
+# both from Maxim's .3ds files (assets/models/). Sink cut-out is an estimate from the model - take the
+# real one from the Hansgrohe installation template.
+objects:
+  - id: kitchen
+    label: "Кухня"
+    type: kitchen
+    facade: "#cdb89f"
+    facade_material: matte
+    fridge_facade: "#cda579"
+    fridge_material: oak
+    carcass: "#654a29"
+    worktop: "#494641"
+  - id: lower
+    label: "Нижняя часть"
+    params:
+      toe: {value: 9, label: "Высота цоколя"}
+    type: group
+    parent: kitchen
+    height: 90
+    depth: 60
+    top: 4
+  # Three rows (Maxim, 2026-11-08, from a reference photo): lower on the floor, `upper` = the middle row over the worktop
+  # (within reach, shallower), `mezz` = the top row of mezzanine cabinets up to the ceiling, over the whole kitchen run.
+  - id: upper
+    label: "Средний ряд (над столешницей)"
+    type: group
+    parent: kitchen
+    depth: 35
+    height: "=upper.level - elevation"
+    params:
+      level: {value: 230, label: "Верх среднего ряда от пола"}
+  - id: mezz
+    label: "Верхний ряд (антресоли до потолка)"
+    type: group
+    parent: kitchen
+    elevation: "=upper.level"
+    height: "=mezz.level - elevation"
+    params:
+      level: {value: 270, label: "Верх антресолей (потолок)"}
+  - id: mezz-deep
+    label: "Над холодильником и порталом"
+    type: group
+    parent: mezz
+    depth: "=fridge.depth"
+  - id: mezz-shallow
+    label: "Над рабочей зоной"
+    type: group
+    parent: mezz
+    depth: "=upper.depth"
+  - id: e-base
+    label: "Встроенная посудомоечная машина"
+    type: dishwasher
+    parent: lower
+    wall: B-C
+    position: 141.5
+    width: 60
+    params:
+      toe: "=lower.toe"
+      door_angle: {value: 0, label: "Угол дверцы"}
+      upper_pull: {value: 0, label: "Верхняя корзина"}
+      lower_pull: {value: 0, label: "Нижняя корзина"}
+    kitchen: true
+  - id: sink-base
+    label: "Угловая тумба под мойку"
+    parent: lower
+    wall: B-C
+    position: "=e-base.position + e-base.width"
+    width: "=306.1 - position"
+    params:
+      blind_end: "=n-base.depth + 2"
+    doors: 1
+    doors_open: false
+    plinth: "=lower.toe"
+    kitchen: true
+  - id: waste-bin
+    label: "Мусорное ведро под мойкой"
+    parent: lower
+    wall: B-C
+    position: "=sink-base.position + 5"
+    gap: 25
+    elevation: "=lower.toe + 1.6"
+    width: 28
+    depth: 30
+    height: 36
+    top: 0
+    color: "#484847"
+    finish: plastic
+  - id: waste-lid
+    label: "Крышка ведра"
+    parent: lower
+    wall: B-C
+    position: "=waste-bin.position - 0.5"
+    gap: "=waste-bin.gap - 0.5"
+    width: "=waste-bin.width + 1"
+    depth: "=waste-bin.depth + 1"
+    elevation: "=waste-bin.elevation + waste-bin.height"
+    height: 2
+    top: 0
+    color: "#777573"
+    finish: plastic
+  - id: sink
+    label: "Мойка Hansgrohe C51-F450-01"
+    parent: kitchen
+    wall: B-C
+    position: "=sink-base.position + 2"
+    gap: 5
+    elevation: "=lower.height - 24.5"   # the basin hangs 24.5 cm under the worktop line
+    width: 55
+    depth: 52
+    height: 62.5
+    model: assets/models/hansgrohe-c51-f450-01.glb
+    cutout: {in: sink-base, width: 53, depth: 49}
+    finish: chrome
+    smooth_angle: 80
+  - id: mw-cabinet
+    label: "Секция СВЧ со шкафом сверху"
+    parent: upper
+    wall: B-C
+    position: "=e-base.position"
+    width: "=e-base.width"
+    gap: "=e-upper.gap"
+    elevation: "=e-upper.elevation"
+    kitchen: true
+  - id: e-upper
+    label: "Навесные шкафы над мойкой"
+    doors: 2
+    params:
+      blind_end: "=n-upper.depth"
+    parent: upper
+    wall: B-C
+    position: "=sink-base.position"
+    elevation: 160
+    width: "=sink-base.width"
+    color: "#e9e6df"
+    kitchen: true
+  - id: fridge-panel
+    label: "Панель ДСП между порталом и холодильником"
+    parent: kitchen
+    wall: B-C
+    position: "=portal.position + portal.width"
+    width: 1.6
+    depth: 64
+    height: "=portal.height"
+    color: "#d8cfc4"
+    kitchen: panel
+  # Built-in fridge (Maxim, 2026-11-08) instead of the free-standing AEG: a tall cabinet column from the floor up to the
+  # mezzanine row, between the portal panel and the base run. 59.5 wide = a 56 cm niche for a built-in fridge (check the
+  # model's niche size when it is chosen); the mezzanine over it (mezz-fridge) has the column's depth.
+  - id: fridge
+    facade_group: fridge
+    params:
+      toe: "=lower.toe"
+      freezer: "=lower.height"
+    fronts:
+      - {splits: [freezer], rail: 3}
+    label: "Колонна под встроенный холодильник"
+    parent: kitchen
+    wall: B-C
+    position: 82
+    width: "=e-base.position - position"
+    depth: 60
+    height: "=upper.level"
+    kitchen: true
+  - id: portal
+    label: "Портал (арка из реек)"
+    type: portal
+    wall: B-C
+    position: "=door-1.position"
+    width: "=door-1.width"
+    height: 230
+    gap: -12
+    depth: 76
+    rails: 8
+    rail_width: 5
+    rail_thickness: 1
+    color: "#b08b5e"
+    rotation: 0
+  - id: n-base
+    label: "Нижние шкафы (C-D)"
+    type: group
+    parent: lower
+    wall: C-D
+    position: 60
+    width: "=dining-base.position + dining-base.width - position"
+    params:
+      worktop_width: "=width"
+  # C-D runs from right to left when facing these cabinets.
+  - id: n-door
+    label: "Левый шкаф"
+    parent: n-base
+    wall: C-D
+    position: "=n-oven.position + n-oven.width"
+    width: "=bar.position - position"
+    params: {toe: "=lower.toe"}
+    fronts: [{}]
+    kitchen: true
+  - id: n-oven
+    label: "Средний шкаф с духовкой"
+    parent: n-base
+    wall: C-D
+    position: "=n-drawers.position + n-drawers.width"
+    width: 45
+    params:
+      toe: "=lower.toe"
+      oven_bottom: "=oven.elevation - elevation"
+      oven_top: "=oven_bottom + oven.height"
+    fronts:
+      - {splits: [oven_bottom, oven_top]}
+    kitchen: true
+  - id: n-drawers
+    label: "Правый шкаф с ящиками"
+    parent: n-base
+    wall: C-D
+    position: "=n-base.position"
+    width: 60
+    params: {toe: "=lower.toe"}
+    fronts:
+      - {splits: [40, 71]}
+    kitchen: true
+  # Second wall cabinet (Maxim, 2026-11-08): along C-D over the hob, from the corner (behind e-upper)
+  # to the end of the n-base run; its bottom line follows e-upper.
+  - id: n-upper
+    label: "Средний шкаф (C-D)"
+    doors: 3
+    parent: upper
+    wall: C-D
+    position: "=upper.depth"
+    elevation: "=e-upper.elevation"
+    width: 152.5
+    color: "#e9e6df"
+    kitchen: true
+  # Top row: mezzanine cabinets up to the ceiling (height and elevation from `mezz`), over the portal, fridge column and both runs.
+  - id: mezz-portal
+    label: "Антресоль над порталом"
+    parent: mezz-deep
+    doors: 2
+    wall: B-C
+    position: 0
+    width: "=mezz-fridge.position - position"
+    kitchen: true
+  - id: mezz-fridge
+    facade_group: fridge
+    label: "Антресоль над холодильником"
+    parent: mezz-deep
+    doors: 1
+    wall: B-C
+    position: "=fridge.position"
+    width: "=fridge.width"
+    kitchen: true
+  - id: e-mezz
+    label: "Антресоли (B-C)"
+    parent: mezz-shallow
+    fronts:
+      - {end: module}
+      - {end: middle}
+      - {}
+    params:
+      blind_end: "=n-mezz.depth"
+      module: "=mw-cabinet.width"
+      middle: "=module + (e-upper.width - blind_end) / 2"
+    wall: B-C
+    position: "=mw-cabinet.position"
+    width: "=mw-cabinet.width + e-upper.width"
+    kitchen: true
+  - id: n-mezz
+    label: "Антресоли (C-D)"
+    parent: mezz-shallow
+    doors: "=n-upper.doors"
+    wall: C-D
+    position: "=e-mezz.depth"
+    width: "=n-upper.position + n-upper.width - position"
+    kitchen: true
+  - id: hob
+    label: "Варочная панель"
+    parent: kitchen
+    wall: C-D
+    position: 121.5  # preserve the existing hob offset
+    gap: 4.1
+    elevation: "=lower.height + lower.top"      # lies on the worktop
+    width: 45
+    depth: 52
+    height: 1
+    color: "#1d1d1d"
+    gloss: true                                 # glass ceramic: the same finish as the TV screen
+  # Built-in telescopic hood inside n-upper, centred over the hob. The pull-out visor is not modelled.
+  - id: hood
+    label: "Вытяжка встраиваемая"
+    parent: kitchen
+    wall: C-D
+    position: "=hob.position + (hob.width - width) / 2"
+    gap: "=n-upper.gap + n-upper.depth - depth"
+    elevation: 156.5
+    width: 45
+    depth: 28
+    height: 18
+    color: "#1d1d1d"
+    gloss: true                                 # black glass, as the hob and the oven
+  # Compact placeholder, dimensions based on Bosch BFL524MS0. Electrolux mesh for appearance only.
+  - id: microwave
+    label: "Компактная СВЧ · макет 59,4 × 31,7 × 38,2 см"
+    parent: upper
+    wall: B-C
+    position: "=mw-cabinet.position + (mw-cabinet.width - width) / 2"
+    gap: 8.5
+    elevation: "=mw-cabinet.elevation"
+    cutout: {in: mw-cabinet, width: 60, depth: 31.7, height: 38.4}
+    width: 59.4
+    depth: 31.7
+    height: 38.2
+    model: assets/models/electrolux-me3bp.glb
+    rotation: 0
+  # Oven Hafele 495.10.044 (SENSE SERIES combi, from Maxim's sources/*.3ds; the manufacturer file is an exploded CAD view: parts
+  # re-assembled by tds_to_glb.py --move, racks left out). Under the hob, with a solid cabinet behind it.
+  - id: oven
+    label: "Духовка Hafele 495.10.044"
+    parent: kitchen
+    wall: C-D
+    position: 120
+    gap: 11
+    elevation: 30
+    width: 46
+    depth: 55.8
+    height: 45
+    model: assets/models/hafele-495-10-044-combi-oven.glb
+    gloss: true                                 # black glass front: the same finish as the TV screen
+    mirror: {width: 43.7, height: 33.5, bottom: 1.5, back: 1.4}   # glass scaled from 56.4/59.4 to the 46 cm oven
+  - id: splash-e
+    label: "Фартук за мойкой"
+    parent: kitchen
+    wall: B-C
+    position: "=sink-base.position"
+    width: "=sink-base.width"
+    depth: 1
+    elevation: "=lower.height + lower.top"
+    height: "=e-upper.elevation - elevation"
+    color: "#c5b19a"
+    variant: limestone
+    variants:
+      limestone: {label: "Бежевый известняк", surface_material: sand-limestone}
+      plain: {label: "Однотонный"}
+  - id: splash-mw
+    label: "Фартук под СВЧ"
+    parent: kitchen
+    wall: B-C
+    position: "=e-base.position"
+    width: "=e-base.width"
+    depth: "=splash-e.depth"
+    elevation: "=lower.height + lower.top"
+    height: "=mw-cabinet.elevation - elevation"
+    color: "#c5b19a"
+    variant: limestone
+    variants:
+      limestone: {label: "Бежевый известняк", surface_material: sand-limestone}
+      plain: {label: "Однотонный"}
+  - id: splash-n
+    label: "Фартук за варочной панелью"
+    parent: kitchen
+    wall: C-D
+    position: "=splash-e.depth"
+    width: "=dining-base.position + dining-base.width - position"
+    depth: "=splash-e.depth"
+    elevation: "=splash-e.elevation"
+    height: "=n-upper.elevation - elevation"
+    color: "#c5b19a"
+    variant: limestone
+    variants:
+      limestone: {label: "Бежевый известняк", surface_material: sand-limestone}
+      plain: {label: "Однотонный"}
+  # The table fits into a 4 cm slot below the raised kitchen worktop.
+  - id: bar-set
+    label: "Обеденная группа · 4 места"
+    type: group
+  - id: bar
+    label: "Стол на четверых · дуб"
+    parent: bar-set
+    type: table
+    wall: C-D
+    position: 175.5
+    gap: 0
+    width: 80
+    depth: 208
+    height: 75
+    top: 4
+    leg: 0
+    color: "#cda579"
+    variant: natural
+    variants:
+      natural: {label: "Дуб с выраженным рисунком", surface_material: dining-oak, carcass: "#90785f"}
+      oak: {label: "Светлый дуб", surface_material: bathroom-oak}
+      plain: {label: "Однотонный"}
+    elevation: 0
+  - id: dining-panel
+    label: "Открытая рама · чёрный металл"
+    parent: bar-set
+    wall: C-D
+    position: "=bar.position + 2"
+    gap: "=bar.gap + bar.depth - depth - 2"
+    width: "=bar.width - 4"
+    depth: 3
+    height: "=bar.height - bar.top"
+    model: assets/models/dining-frame.glb
+  - id: dining-vase
+    label: "Ваза с эвкалиптом"
+    parent: bar-set
+    wall: C-D
+    position: "=bar.position + (bar.width - width) / 2"
+    gap: "=bar.gap + bar.depth - 65 - depth / 2"
+    elevation: "=bar.elevation + bar.height"
+    width: 30.69
+    depth: 22.65
+    height: 51.44
+    model: assets/models/dining-vase.glb
+  - id: dining-base
+    label: "Кухонная секция под столом"
+    finished_side: end
+    parent: lower
+    wall: C-D
+    position: "=bar.position"
+    width: 50
+    height: "=bar.height - bar.top"
+    depth: "=lower.depth"
+    top: 0
+    kitchen: true
+    params: {toe: "=lower.toe"}
+    fronts: [{}]
+  - id: dining-bridge
+    label: "Вставка над столом"
+    finished_side: end
+    parent: lower
+    wall: C-D
+    position: "=bar.position"
+    width: "=dining-base.width"
+    depth: "=lower.depth"
+    elevation: "=bar.height"
+    height: "=lower.height - elevation"
+    top: 0
+    kitchen: true
+    fronts: [{}]
+  - id: dining-coffee
+    label: "Чашка у дивана"
+    parent: bar-set
+    wall: C-D
+    position: "=bar.position + (bar.width + dining-base.width - width) / 2"
+    gap: 31
+    width: 16.2
+    depth: 16.2
+    height: 8.2
+    elevation: "=bar.elevation + bar.height"
+    rotation: 160
+    model: assets/models/cappuccino.glb
+  - id: bar-canopy
+    finish: wood
+    label: "Потолочная секция над столом"
+    parent: bar-set
+    wall: C-D
+    position: "=n-upper.position + n-upper.width"
+    gap: "=n-upper.gap"
+    width: "=bar.position + bar.width - position"
+    depth: "=bar.gap + bar.depth"
+    height: 8
+    elevation: 262
+    color: "#cda579"
+    variant: oak
+    variants:
+      oak: {label: "Светлый дуб", surface_material: bathroom-oak}
+      plain: {label: "Однотонный"}
+  - id: bar-shelf
+    label: "Витрина над столом · стеклянная дверца"
+    parent: upper
+    kitchen: true
+    type: shelf
+    glazed_rows: all
+    decor: tableware
+    params:
+      door_tint: {value: 54, label: "Затемнение дверцы"}
+      glass_thickness: {value: 0.8, label: "Толщина стеклянных полок"}
+    doors_open: false
+    lumens_m: 130
+    kelvin: 2800
+    top_cover: bar-canopy
+    wall: C-D
+    position: "=bar-canopy.position"
+    gap: "=bar-canopy.gap"
+    width: 48
+    depth: "=n-upper.depth"
+    elevation: 158.5
+    height: "=bar-canopy.elevation - elevation"
+    shelves: 2
+    board: 2
+    plinth: 0
+  - id: bar-return
+    label: "Дубовые полки сбоку витрины"
+    parent: upper
+    type: shelf
+    decor: books
+    top_cover: bar-canopy
+    wall: B-C
+    position: "=306.1 - bar-shelf.gap - width"
+    gap: "=bar-shelf.position + bar-shelf.width"
+    width: "=bar-shelf.depth"
+    depth: 15.5
+    facade_side: start
+    elevation: "=bar-shelf.elevation"
+    height: "=bar-shelf.height"
+    shelves: "=bar-shelf.shelves"
+    board: "=bar-shelf.board"
+    plinth: "=bar-shelf.plinth"
+    color: "#cda579"
+    inner: "#cda579"
+    variant: oak
+    variants:
+      oak: {label: "Светлый дуб", surface_material: bathroom-oak}
+      plain: {label: "Однотонный"}
+  - id: leaf-print
+    label: "Картина «Листья»"
+    type: artwork
+    wall: C-D
+    position: "=bar.position + bar.width + 12"
+    gap: 0
+    elevation: 143
+    width: 62
+    depth: 3
+    height: 86
+    color: "#845c3e"
+  - id: chair-1
+    label: "Стул у кухни · у стены"
+    parent: bar-set
+    wall: C-D
+    position: "=bar.position - 10 - width / 2"
+    gap: "=bar.gap + bar.depth - 96 - depth / 2"
+    width: 46
+    depth: 49.4
+    height: 82.2
+    model: assets/models/dining-shell.glb
+    rotation: 90
+    finish: fabric
+  - id: place-1
+    label: "Сервировка Ø26 см · у кухни · у стены"
+    parent: bar-set
+    wall: C-D
+    position: "=bar.position + 20 - width / 2"
+    gap: "=bar.gap + bar.depth - 96 - depth / 2"
+    elevation: "=bar.elevation + bar.height"
+    width: 37.56
+    depth: 33.9
+    height: 15
+    rotation: 270
+    model: assets/models/dining-place.glb
+  - id: chair-2
+    label: "Стул у кухни · у торца"
+    parent: bar-set
+    wall: C-D
+    position: "=bar.position - 10 - width / 2"
+    gap: "=bar.gap + bar.depth - 34 - depth / 2"
+    width: 46
+    depth: 49.4
+    height: 82.2
+    model: assets/models/dining-shell.glb
+    rotation: 90
+    finish: fabric
+  - id: place-2
+    label: "Сервировка Ø26 см · у кухни · у торца"
+    parent: bar-set
+    wall: C-D
+    position: "=bar.position + 20 - width / 2"
+    gap: "=bar.gap + bar.depth - 34 - depth / 2"
+    elevation: "=bar.elevation + bar.height"
+    width: 37.56
+    depth: 33.9
+    height: 15
+    rotation: 270
+    model: assets/models/dining-place.glb
+  - id: chair-3
+    label: "Стул у дивана · у стены"
+    parent: bar-set
+    wall: C-D
+    position: "=bar.position + bar.width + 10 - width / 2"
+    gap: "=bar.gap + bar.depth - 96 - depth / 2"
+    width: 46
+    depth: 49.4
+    height: 82.2
+    model: assets/models/dining-shell.glb
+    rotation: 270
+    finish: fabric
+  - id: place-3
+    label: "Сервировка Ø26 см · у дивана · у стены"
+    parent: bar-set
+    wall: C-D
+    position: "=bar.position + bar.width - 20 - width / 2"
+    gap: "=bar.gap + bar.depth - 96 - depth / 2"
+    elevation: "=bar.elevation + bar.height"
+    width: 37.56
+    depth: 33.9
+    height: 15
+    rotation: 90
+    model: assets/models/dining-place.glb
+  - id: chair-4
+    label: "Стул у дивана · у торца"
+    parent: bar-set
+    wall: C-D
+    position: "=bar.position + bar.width + 10 - width / 2"
+    gap: "=bar.gap + bar.depth - 34 - depth / 2"
+    width: 46
+    depth: 49.4
+    height: 82.2
+    model: assets/models/dining-shell.glb
+    rotation: 270
+    finish: fabric
+  - id: place-4
+    label: "Сервировка Ø26 см · у дивана · у торца"
+    parent: bar-set
+    wall: C-D
+    position: "=bar.position + bar.width - 20 - width / 2"
+    gap: "=bar.gap + bar.depth - 34 - depth / 2"
+    elevation: "=bar.elevation + bar.height"
+    width: 37.56
+    depth: 33.9
+    height: 15
+    rotation: 90
+    model: assets/models/dining-place.glb
+  # Sofa couch_015 from Maxim's sources/couch_015.max (2026-11-08). Moved to wall C-D, its end at the window wall,
+  # as on Maxim's photo (sofa to the right of the window); the TV stands opposite, on A-B.
+  - id: sofa
+    label: "Диван couch_015"
+    wall: C-D
+    position: 296
+    width: 230
+    depth: 83.5
+    height: 50.4
+    model: assets/models/couch-015.glb
+    finish: fabric        # upholstery: soft sheen in the photoreal render
+    color: "#a18c66"
+
+  # Radiator under the window (Maxim's photo, 2026-11-08): steel panel type 22, profiled front, thermostatic valve on the
+  # corner-D side, its end in line with the window edge there. Sizes estimated from the photo - measure.
+  - id: radiator
+    label: "Радиатор"
+    type: radiator
+    wall: D-A
+    position: "=window.position + 6"
+    gap: 4
+    elevation: 12
+    width: 100
+    depth: 10
+    height: 60
+    valve: start
+    color: "#f5f5f3"
+
+  # TV set (Maxim's photo, 2026-11-08): a low cabinet with 3 white doors on a black-brown body, LG OLED 65" on its pedestal.
+  # Cabinet size estimated from the photo; TV = LG OLED65 C-series (144.1 x 82.6 x 4.6 panel, 23 cm pedestal) - exact model to confirm.
+  - id: tv-set
+    label: "ТВ-зона"
+    type: group
+  - id: tv-stand
+    label: "Тумба под ТВ"
+    parent: tv-set
+    wall: A-B
+    position: 34.5
+    gap: 2
+    width: 180
+    depth: 25
+    height: 32
+    doors: 3
+    facade: "#f2f1ec"
+    color: "#2a2522"
+    elevation: 28
+  - id: tv
+    label: "Телевизор LG OLED 65\""
+    parent: tv-set
+    type: tv
+    wall: A-B
+    position: 51.5
+    gap: -5.5
+    elevation: 60
+    width: 144.1
+    depth: 23
+    height: 86.5
+    panel: 1
+    stand: 3.9
+    color: "#111111"
+
+  # Rug (Maxim's photo): light grey with worn blue / terracotta stripes, between the TV and the sofa. Size estimated - measure.
+  - id: rug
+    label: "Ковёр"
+    type: rug
+    wall: A-B
+    position: 24.5
+    gap: 34.5
+    width: 215
+    depth: 180
+    height: 1
+    color: "#cdc9c2"
+    elevation: 0
+
+  # Slat partition between the kitchen and the living part (Maxim, 2026-11-08): same rails as the portal, floor to ceiling.
+  # Runs N-S from the north wall C-D (position 0 = corner D); 266 cm from the west wall D-A = just behind the stools (back at 272.5),
+  # 212 cm long, so 94 cm stay free to wall A-B (the route from door-1). Count / width / thickness are editable in the viewer.
+  - id: slat-wall
+    hidden_by_default: true
+    label: "Перегородка из реек"
+    type: slats
+    wall: D-A
+    position: 62
+    gap: 271
+    width: 72.5
+    depth: 5
+    height: 270
+    rails: 10
+    rail_width: 3.5
+    color: "#321801"
+
+  # End shelving unit (Maxim's reference photo, 2026-11-08): floor-to-ceiling open shelves at the living-room end of the C-D run,
+  # open front facing the living part (west). A free object, not linked to the kitchen: it stands "against" B-C only to face west;
+  # back on the end of n-base (240 cm from B-C), 62 wide = flush with the worktop front (60 + 2 overhang), top at 260 = upper.level.
+  # White carcass, oak back panel and shelves, LED under every shelf. Shelf count / sizes / colours are editable in the viewer.
+  - id: end-shelf
+    hidden_by_default: true
+    label: "Торцевой стеллаж"
+    type: shelf
+    wall: B-C
+    position: 246
+    gap: 240
+    width: 60
+    depth: 25
+    height: 270
+    shelves: 5
+    board: 1.8
+    plinth: 8
+    color: "#150600"
+    inner: "#ded5cb"
+    lumens_m: 70
+    kelvin: 2700
+    led: true
+
+  # Scene lighting is configured here independently of the kitchen's local fixtures.
+  # The window's compass direction is unknown: the sun is set off the window.
+  - id: sun
+    label: "Солнце"
+    type: sun
+    window: window
+    illuminance: 3000  # мягкий дневной свет для обеденной зоны
+    kelvin: 6400
+    altitude: 25        # degrees above the horizon
+    azimuth: 10         # degrees off the window's normal, + = towards corner A (the wall's second corner)
+  - id: sky
+    label: "Небо в окне"
+    type: sky
+    window: window
+    luminance: 8200     # cd/m2 of the sky + sunlit surroundings seen through the window on a clear day
+    kelvin: 5300
+    overcast: 1100      # cd/m2 on an overcast day
+    kelvin_overcast: 9200
+  - id: bounce
+    label: "Переотражённый свет"
+    type: bounce
+    reflectance: 50     # % mean reflectance of walls, floor, ceiling, furniture (light walls/ceiling, dark floor and kitchen)
+  - id: lighting
+    label: "Освещение"
+    type: group
+  # Three pendants positioned along the exposed part of the oak canopy.
+  - id: dining-pendants
+    label: "Подвесы над столом"
+    type: group
+    parent: lighting
+    params:
+      pendant_level: {value: 9, label: "Яркость трёх подвесов"}
+  - id: pendant-black
+    label: "Подвес над столом · у полок"
+    type: light
+    parent: dining-pendants
+    mount_on: bar-canopy
+    pendant: black
+    wall: C-D
+    position: "=bar.position + (bar.width - width) / 2"
+    gap: "=52 + (bar.gap + bar.depth - 52) * 0.22 - depth / 2"
+    elevation: "=bar.elevation + bar.height + 86"
+    width: 8
+    depth: "=width"
+    height: 22
+    lumens: 480
+    kelvin: 2800
+    beam: 68
+    shadow: true
+  - id: pendant-brass
+    label: "Подвес над столом · центральный"
+    type: light
+    parent: dining-pendants
+    mount_on: bar-canopy
+    pendant: brass
+    wall: C-D
+    position: "=bar.position + (bar.width - width) / 2"
+    gap: "=52 + (bar.gap + bar.depth - 52) * 0.5 - depth / 2"
+    elevation: "=bar.elevation + bar.height + 86"
+    width: 8
+    depth: "=width"
+    height: 22
+    lumens: 480
+    kelvin: 2800
+    beam: 68
+    shadow: true
+  - id: pendant-end
+    label: "Подвес над столом · у торца"
+    type: light
+    parent: dining-pendants
+    mount_on: bar-canopy
+    pendant: black
+    wall: C-D
+    position: "=bar.position + (bar.width - width) / 2"
+    gap: "=52 + (bar.gap + bar.depth - 52) * 0.78 - depth / 2"
+    elevation: "=bar.elevation + bar.height + 86"
+    width: 8
+    depth: "=width"
+    height: 22
+    lumens: 480
+    kelvin: 2800
+    beam: 68
+    shadow: true
+
+  # Ceiling downlights (2026-11-08, for the viewer's evening lighting mode): a 2 x 4 grid, 130 cm apart along A-B and
+  # 152 cm across, 70-76 cm from the end walls, 77 cm from A-B and C-D; the column at x = 460 lies ~15 cm in front of the
+  # B-C worktop edge, the row at y = 229 ~15 cm in front of the C-D worktop edge. Proposal, not measured: move freely.
+  # The group holds the lamp settings, every lamp inherits them (lumens = light output, kelvin = colour temperature, beam = degrees).
+  - id: ceiling-lights
+    label: "Потолочные светильники"
+    type: group
+    parent: lighting
+    elevation: 269      # underside of the trim: ceiling 270 - 1
+    width: 9            # trim diameter
+    depth: 9
+    height: 1
+    lumens: 600         # a typical 7-8 W LED downlight; 8 x 600 lm over 16.4 m2 ~ 150-200 lx
+    kelvin: 3300        # warm white
+    beam: 95
+    shadow: true
+  - id: light-1
+    label: "Светильник 1"
+    type: light
+    parent: ceiling-lights
+    wall: A-B
+    position: 65.5
+    gap: 72.5
+  - id: light-2
+    label: "Светильник 2"
+    type: light
+    parent: ceiling-lights
+    wall: A-B
+    position: 195.5
+    gap: 72.5
+  - id: light-3
+    label: "Светильник 3"
+    type: light
+    parent: ceiling-lights
+    wall: A-B
+    position: 325.5
+    gap: 72.5
+  - id: light-4
+    label: "Светильник 4"
+    type: light
+    parent: ceiling-lights
+    wall: A-B
+    position: 455.5
+    gap: 72.5
+  - id: light-5
+    label: "Светильник 5"
+    type: light
+    parent: ceiling-lights
+    wall: A-B
+    position: 65.5
+    gap: 224.5
+  - id: light-6
+    label: "Светильник 6"
+    type: light
+    parent: ceiling-lights
+    wall: A-B
+    position: 195.5
+    gap: 224.5
+  - id: light-7
+    label: "Светильник 7"
+    type: light
+    parent: ceiling-lights
+    wall: A-B
+    position: 325.5
+    gap: 224.5
+  - id: light-8
+    label: "Светильник 8"
+    type: light
+    parent: ceiling-lights
+    wall: A-B
+    position: 455.5
+    gap: 224.5
+
+  # LED strips under the wall cabinets (2026-11-08): task light on the worktop, which the cabinets shade from the downlights.
+  # Aluminium profile with an opal diffuser, 3 cm behind the cabinet front; on C-D the strip stops at the hood (it has its own).
+  # Every number follows its cabinet by a link: resize or move the cabinet and the strip follows.
+  - id: cabinet-lights
+    label: "Подсветка под шкафами"
+    type: group
+    parent: lighting
+    depth: 1.7          # profile width
+    height: 0.7         # profile height
+    lumens_m: 650
+    kelvin: 2800
+  - id: strip-mw
+    label: "Лента под секцией СВЧ"
+    type: strip
+    parent: cabinet-lights
+    wall: B-C
+    position: "=mw-cabinet.position"
+    width: "=mw-cabinet.width"
+    gap: "=mw-cabinet.gap + mw-cabinet.depth - depth - 3"
+    elevation: "=mw-cabinet.elevation - height"
+  - id: strip-e
+    label: "Лента под шкафом (B-C)"
+    type: strip
+    parent: cabinet-lights
+    wall: B-C
+    position: "=e-upper.position"
+    width: "=e-upper.width - n-upper.depth - 0.4"
+    gap: "=e-upper.gap + e-upper.depth - depth - 3"
+    elevation: "=e-upper.elevation - height"
+  - id: strip-n1
+    label: "Лента под шкафом (C-D, у угла C)"
+    type: strip
+    parent: cabinet-lights
+    wall: C-D
+    position: "=n-upper.position"
+    width: "=hood.position - n-upper.position"
+    gap: "=n-upper.gap + n-upper.depth - depth - 3"
+    elevation: "=n-upper.elevation - height"
+  - id: strip-n2
+    label: "Лента под шкафом (C-D, за вытяжкой)"
+    type: strip
+    parent: cabinet-lights
+    wall: C-D
+    position: "=hood.position + hood.width"
+    width: "=n-upper.position + n-upper.width - position"
+    gap: "=n-upper.gap + n-upper.depth - depth - 3"
+    elevation: "=n-upper.elevation - height"
+
+zones: []
+focal_point:
+circulation: []
+sightlines: []
+lighting: []
+furniture: []
+accessories: []
+
+notes: |
+  Открытая стальная рама, стёганые стулья, графитовая посуда на круглых подставках и ваза с эвкалиптом.
+  Вариант В. Цельная доска 208 × 80 × 4 см идёт до стены на высоте 75 см. Ширина секции врезки 50 см, рядом с диваном открыто 30 см доски. От торца до стены 98,1 см.
+  2026-12-20: В витрине прозрачные полки, бокалы и чашки. Дверца из глянцевого стекла.
+  2026-12-20: Торец витрины открыт в гостиную. Полки под светлый дуб, панель со стороны кухни в цвет фасадов.
+  2026-12-20: ПММ вместо ящиков под СВЧ. Мойка с вырезом смещена на 6 см к углу C.
+  2026-12-18: Display cabinet sides, back and shelves follow the kitchen front finish. Retain the black-framed glass door.
+  2026-12-18: Floating shelf width and depth are independently editable. Keep alignment with the display cabinet.
+  2026-12-18: Wall-white floating boards beside the display cabinet, no side or back panels.
+  2026-12-18: Open rounded shelves from the display cabinet to the canopy edge, aligned with the cabinet boards.
+  2026-12-18: Extend the single glass door over all compartments of bar-shelf.
+  2026-12-18: One black-framed clear door over the two upper compartments of bar-shelf, open bottom niche.
+  2026-12-18: Align the microwave face and cabinet bottom with e-upper (160 cm). No exposed shelf below the appliance.
+  2026-12-18: Microwave cabinet follows upper.depth (35 cm). Compact placeholder only, appliance not selected.
+    Original Electrolux ME3BP (59.5 x 44.1 x 38.9 cm) is too deep. Check niche and ventilation for final model.
+  2026-12-18: Replaced the shelves under the microwave with three drawers, 2:1:1 from bottom to top.
+  2026-12-18: B-C, 60 cm microwave bay with two shelves behind doors below the counter.
+    Sink moved 10 cm toward C. Blind corner with one door and provisional bin. Verify plumbing and ME3BP ventilation before fabrication.
+  2026-12-18: Replace the cabinet under the peninsula with aligned oak shelves, two seats towards the living room and three pendants.
+  2026-12-18: Books and ceramics on the sofa-facing shelves.
+  2026-12-18: Adjustable sofa-facing shelves above a recessed plinth. White fixed panel and adjoining door follow shelf depth.
+  2026-12-14: Round only the living-room front corner of each open shelf board.
+  2026-12-14: Shelf flush with C-D uppers, short window-side return, canopy serves as its top.
+  2026-12-14: Oak shelf and canopy for both pendants, botanical print, optional central slats under the table.
+  2026-12-14: Two warm pendants above the table, under-cabinet LEDs and a coffee setting.
+  2026-12-14: Limestone backsplash on both walls. Oak table with open sides, taller Rio chairs, two place settings and plants.
+  2026-12-14: Base fronts with drawers and sink doors. Fridge split at 90 cm is provisional until the appliance is chosen.
+  2026-12-14: Split the top row by depth. Fronts over the work area follow the middle row's door divisions around the blind corner.
+  2026-12-14: The fridge column and its top cabinet share a separate oak finish. Other kitchen fronts are matte beige.
+  2026-12-14: Continued the mezzanine row to corner B over the portal, replacing the old shelf. The portal follows the row bottom.
+  2026-11-08: three rows of cabinets (Maxim, reference photo): lower; middle row `upper` 160..230, 35 deep; top row `mezz`
+    (mezzanines 230..270 up to the ceiling, 40 deep) over both runs and the fridge. The free-standing AEG fridge replaced by
+    a tall kitchen column for a built-in fridge (82..141.5, 64 deep, floor..230) + mezz-fridge over it; fridge-top removed.
+  2026-11-07: overall size from Maxim: 5.362 m x 3.061 m, ceiling 2.7 m.
+  2026-11-07: doorway on wall B-C, window on opposite wall D-A (Maxim). Positions/sizes still placeholders.
+  2026-11-07: sink Hansgrohe C51-F450-01 in the B-C base run (centre 201 cm from B, 3D model + worktop cut-out);
+    fridge box replaced by the AEG bottom-freezer model (59.5 x 67.2 x 184.5). Both from Maxim's .3ds files.
+  2026-11-07: portal = one object (type: portal): П-shaped arch of 6 rail frames 2 x 4 cm over 40 cm depth,
+    corner B .. far edge of door-1; replaces the old 'portal-rails' box. Rail count/sizes editable in the viewer.
+  2026-11-07: kitchen palette (facade / carcass / worktop) for all `kitchen: true` cabinets, editable in the viewer; each cabinet gets a front panel on its room side; bar: on the kitchen side (facade_side: start).
+  2026-11-07: upper cabinets + mezzanine on B-C merged into one wall cabinet e-upper (140-260, 35 deep).
+  2026-11-07: 16 mm chipboard divider fridge-panel (94.1-95.7, 67.2 deep, 190 high) between portal and fridge;
+    fridge moved 0.75 cm towards the sink (position 96.1).
+  2026-11-07: layout saved from the 3D viewer (Maxim): door-1 at 0..80 on B-C, kitchen palette, all objects
+    (base run 144..306 h 90, upper cabinet 160..259.5 d 40, fridge niche 80..143, portal 8 rails 5 x 1 cm, d 76 from -12).
+  2026-11-07: rest of the flat added as 3D context (apartment.yaml, from docs/apartment-plan.png). On that plan the
+    kitchen is 16.97 m2, its door 51..136 cm from B (real door-1: 0..80) and the window 43..221 cm from D, 178 wide
+    (here: 78 from D, 150 wide) - re-measure the window.
+  2026-11-08: peninsula cabinet 'bar' (64 x 143.5) replaced by a movable bar table on legs, 90 x 150, top at 94
+    (flush with the worktop, worktop colour), against the C-D worktop front; grows west, so the kitchen aisle
+    to the B-C run stays 116 cm; 94 cm left to wall A-B (route from door-1 to the living part).
+    2 COR Jalis 522 counter stools (seat ~65) on the living side. No stool at the south end: seated there,
+    the route along A-B would shrink to ~55 cm. No stools on the kitchen side (work aisle).
+  2026-11-08: kitchen = ONE object (type: kitchen) with the palette and two parts, `lower` (height 90, depth 60, worktop 4)
+    and `upper` (top 260 = params.level); cabinets inherit height/depth/top from their part instead of repeating them.
+    The portal's height (210) is the single source for door-1, the arch, the panel beside it and the shelf over it.
+    e-upper was 99.5 high (top 259.5), now follows upper.level = 260 (+0.5 cm).
+  2026-11-08: bar table re-saved from the 3D viewer: 70 x 150, top at 78 (a normal table height, no longer flush with the
+    worktop - so no link to lower.height), 170 cm from corner C; stools moved back to 272.5 / 274.5 cm from wall D-A.
+  2026-11-08: sofa 'couch_015' (235.6 x 83.5 x 50.4, grey fabric) from Maxim's sources/couch_015.max (assets/models/couch-015.glb;
+    first tried 'Waw' .3ds sofa - removed, Maxim did not like it). Back to wall A-B from corner A, faces north; units guessed as
+    inches (height 50 cm is low for a sofa - ask Maxim for the real size), the exact place is not decided.
+  2026-11-08: from Maxim's photos: window drawn as a PVC double-glazed unit (mullion, opening sash at D, fixed pane at A);
+    radiator under it; TV set on A-B (cabinet 180 x 40 x 64 with 3 doors + LG OLED 65" with a mirror-like screen); rug
+    160 x 230 between TV and sofa; sofa moved to C-D at the window wall (as on the photo). All sizes estimated from the photos.
+  2026-11-08: slat partition 'slat-wall' (type: slats, 18 slats 3 x 5 cm, 212 long, 270 high) between the kitchen and the living
+    part: from wall C-D southwards at x = 266 (behind the stools, 13 cm east of the sofa end), 94 cm left to wall A-B.
+  2026-11-08: ceilings in the viewer (every room; hidden while the camera is above them); wall cutaway angle 78 -> 63 deg (CUT .45).
+  2026-11-08: the 2 COR Jalis counter stools removed (file deleted); 2 Rio chairs (sources/Rio.obj, 50.4 x 50.8 x 80) on their
+    places, same centres.
+  2026-11-08: viewer: one editable main colour `color` for simple objects (not for the table, tv, radiator, rug, doors, kitchen cabinets);
+    models (sink, fridge, sofa, Rio chairs) lost their `color:` line - without it they show their own colours.
+  2026-11-08: combi oven Hafele 495.10.044 under the hob (59.4 x 55.8 x 45, niche in n-base); linked to the hob's position.
+  2026-11-08: `gloss: true` (finish of the TV screen) on the hob and the oven.
+  2026-11-08: 8 ceiling downlights (group ceiling-lights, 600 lm / 3000 K / 60 deg) for the viewer's lighting modes; layout is a proposal.
+  2026-11-14: sun, sky and bounce are scene settings; the lighting group holds the kitchen's local fixtures.
+  2026-11-08: LED strips under the wall cabinets (group cabinet-lights, 500 lm/m, 3000 K), linked to e-upper / n-upper / hood.
+  2026-11-08: end shelving unit 'end-shelf' (type: shelf, 62 x 30 x 260, 5 shelves, white + oak, LED) at the living-room end of the
+    C-D run, facing west (from Maxim's reference photo). Free object; overlaps the (hidden) slat partition by ~5 cm.
+  2026-11-25: removed the oven cutout from n-base. The cabinet is solid and the oven keeps its placement.
+  2026-11-28: removed the hood cutout from n-upper. The cabinet is solid with the hood inside it.
+  2026-11-28: Electrolux ME3BP from the downloaded .3ds in sources, on C-D beside the hob, without a cutout.
+    The 44.1 cm model (including handle) projects past the 35 cm cabinet. Textures in sources/electrolux-me3bp-textures:
+    ma1 control panel and ma5 door panel use --flip-u; ma2 front panel uses the original UV orientation.
+  C-D: three adjacent cabinets share one worktop up to the bar. Their widths add up from corner C.
+  TODO: exact window/door positions and sizes, utilities (water/drain riser for the sink). The plan shows only one doorway (door-1).
